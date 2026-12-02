@@ -826,11 +826,52 @@ function comprovanteAsaas(valor?: string) {
   } catch { return null; }
 }
 
+/**
+ * A taxa é a diferença entre o bruto e o líquido do Asaas. Como os dois chegam
+ * acumulados, só o que ainda não foi registrado vira lançamento, rateado entre
+ * as parcelas deste evento. O pagamento e o crédito de 70% continuam no bruto.
+ */
+async function recordProviderFee(connection: PoolConnection, organizationId: string, paymentId: string,
+  allocations: ReadonlyArray<{ amountCents: number; paymentRef: string }>,
+  amountCents: number, netCents: number | undefined, receivedAt: string, billingType: string) {
+  if (netCents === undefined || netCents < 0 || netCents > amountCents || allocations.length === 0) return;
+  const [rows] = await connection.query<RowDataPacket[]>(
+    `SELECT COALESCE(SUM(t.valor_centavos), 0) AS total FROM financeiro_taxas t
+       JOIN financeiro_pagamentos g ON g.instituicao_id = t.instituicao_id
+        AND g.organizacao_ref = t.organizacao_ref AND g.ref_core = t.pagamento_ref
+      WHERE t.instituicao_id = ? AND t.organizacao_ref = ? AND g.provedor = 'asaas'
+        AND SUBSTRING_INDEX(g.provedor_transacao_ref, ':', 1) = ?`,
+    [instituicaoId(), organizationId, paymentId]
+  );
+  const feeCents = amountCents - netCents - Number(rows[0]?.total ?? 0);
+  if (!Number.isSafeInteger(feeCents) || feeCents <= 0) return;
+  const allocatedCents = allocations.reduce((total, item) => total + item.amountCents, 0);
+  const description = billingType === 'CREDIT_CARD' ? 'Taxa do cartão (Asaas)' : 'Taxa de pagamento (Asaas)';
+  let remaining = feeCents;
+  for (const [index, allocation] of allocations.entries()) {
+    const share = index === allocations.length - 1
+      ? remaining : Math.floor(feeCents * allocation.amountCents / allocatedCents);
+    remaining -= share;
+    if (share <= 0) continue;
+    const feeRef = `taxa-${allocation.paymentRef}`;
+    await connection.execute(
+      `INSERT INTO financeiro_taxas
+         (id, instituicao_id, organizacao_ref, ref_core, pagamento_ref, tipo, valor_centavos, incorrida_em, descricao)
+       VALUES (?, ?, ?, ?, ?, 'provider', ?, ?, ?)
+       ON DUPLICATE KEY UPDATE id = id`,
+      [rowId('taxa', feeRef), instituicaoId(), organizationId, feeRef, allocation.paymentRef,
+        share, toSqlTimestamp(receivedAt), description]
+    );
+  }
+}
+
 export async function reconcileAsaasPayment(input: {
   eventId: string;
   eventType: string;
   paymentId: string;
   amountCents: number;
+  /** Valor líquido acumulado informado pelo Asaas, para registrar a taxa. */
+  netCents?: number;
   receivedAt: string;
   billingType: string;
   receiptUrl?: string;
@@ -874,11 +915,13 @@ export async function reconcileAsaasPayment(input: {
     }
     const { allocations, fullyPaid } = await allocateSettlement(connection, chargeRows,
       input.amountCents, 'asaas', input.paymentId);
+    const registrados: Array<{ amountCents: number; paymentRef: string }> = [];
     for (const allocation of allocations) {
       const charge = chargeRows.find((row) => String(row.ref_core) === allocation.reference)!;
       await recordBatchDiscount(connection, charge, input.receivedAt);
       const basePaymentRef = `asaas-${input.paymentId}-${charge.ref_core}`;
       const paymentRef = allocation.parcelIndex === 1 ? basePaymentRef : `${basePaymentRef}:${allocation.parcelIndex}`;
+      registrados.push({ amountCents: allocation.amountCents, paymentRef });
       const baseTransactionRef = chargeRows.length === 1 ? input.paymentId : `${input.paymentId}:${charge.ref_core}`;
       const transactionRef = allocation.parcelIndex === 1
         ? baseTransactionRef
@@ -897,6 +940,8 @@ export async function reconcileAsaasPayment(input: {
         [allocation.fullyPaid ? 'paid' : 'partially_paid', paymentMethod, instituicaoId(), charge.ref_core]
       );
     }
+    await recordProviderFee(connection, String(chargeRows[0].organizacao_ref), input.paymentId, registrados,
+      input.amountCents, input.netCents, input.receivedAt, input.billingType);
     const receipt = comprovanteAsaas(input.receiptUrl);
     if (receipt) await connection.query(`UPDATE financeiro_pagamentos SET comprovante_url=?
       WHERE instituicao_id=? AND organizacao_ref=? AND provedor='asaas' AND cobranca_ref IN (?)

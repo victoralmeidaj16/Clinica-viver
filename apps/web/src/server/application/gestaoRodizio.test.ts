@@ -46,7 +46,7 @@ describe('posição geral do rodízio na gestão', () => {
     [{ status: 'EM_ANALISE' }, 'Aguardando aprovação'],
     [{ status: 'RECUSADO' }, 'Cadastro recusado'],
     [{ pausadoNoRodizio: true }, 'Pausado pela gestão'],
-    [{ reconfiguracaoAtendimentoPendente: true }, 'Cadastro de atendimento pendente'],
+    [{ servicosHabilitados: [] }, 'Sem serviço autorizado pela clínica'],
     [{ pacientesAtivosCount: 5 }, 'Capacidade esgotada'],
     [{ turnosDisponiveis: ['inexistente'] }, 'Sem turno válido cadastrado'],
     [{ modalidadesAtendidas: [] }, 'Sem modalidade válida cadastrada'],

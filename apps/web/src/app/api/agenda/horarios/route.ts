@@ -4,7 +4,9 @@ import {
   getActiveUpcomingAppointment,
   identifyPatient,
   listAvailableSlots,
+  publicoParaReserva,
 } from '@/server/scheduling/agendaRepository';
+import { profissionalAtendePublico } from '@/server/scheduling/publicoDoVinculo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,15 +52,22 @@ export async function POST(request: Request) {
     }
 
     const agora = new Date();
-    const [slots, agendamentoAtual] = await Promise.all([
-      listAvailableSlots(
+    const [podeReservar, agendamentoAtual] = await Promise.all([
+      profissionalAtendePublico(paciente.organizationId, paciente.professionalId, publicoParaReserva(paciente)),
+      getActiveUpcomingAppointment(paciente, agora),
+    ]);
+    if (!podeReservar && !agendamentoAtual) {
+      return NextResponse.json(
+        { error: 'O público do seu cadastro precisa ser conferido pela clínica antes de reservar com este profissional.' },
+        { status: 422 }
+      );
+    }
+    const slots = podeReservar ? await listAvailableSlots(
         paciente,
         agora,
         new Date(agora.getTime() + HORIZONTE_DIAS * 24 * 60 * 60_000),
         agora
-      ),
-      getActiveUpcomingAppointment(paciente, agora),
-    ]);
+    ) : [];
 
     // Agrupado por dia porque é assim que a tela pergunta: primeiro o dia no
     // calendário, depois o horário. Montar os grupos no cliente exigiria

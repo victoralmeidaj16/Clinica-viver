@@ -14,6 +14,8 @@ export interface ResumoFinanceiro {
   inadimplencia: number;
   creditoPsicologosCents: number;
   receitaClinicaCents: number;
+  taxasPagamentoCents?: number;
+  receitaClinicaLiquidaCents?: number;
   provisionadoConvenioCents: number;
 }
 
@@ -116,6 +118,17 @@ export function FinanceiroIndicadores({ resumo }: { resumo?: ResumoFinanceiro })
         <div className="border-t border-white/10 pt-4">
           <p className="text-xs text-white/70">Crédito dos psicólogos (70%)</p>
           <p className="text-lg font-black tabular-nums">{dinheiro(r?.creditoPsicologosCents ?? 0)}</p>
+        </div>
+        {/* A taxa sai da parte da clínica; o crédito de 70% segue calculado sobre o bruto. */}
+        <div className="grid grid-cols-2 gap-3 border-t border-white/10 pt-4">
+          <div>
+            <p className="text-xs text-white/70">Taxas de pagamento</p>
+            <p className="text-lg font-black tabular-nums">{dinheiro(r?.taxasPagamentoCents ?? 0)}</p>
+          </div>
+          <div>
+            <p className="text-xs text-white/70">Receita líquida</p>
+            <p className="text-lg font-black tabular-nums">{dinheiro(r?.receitaClinicaLiquidaCents ?? r?.receitaClinicaCents ?? 0)}</p>
+          </div>
         </div>
       </div>
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { DEFAULT_ATTENDANCE_PRICES, parseAttendancePrices } from '@/lib/attendancePricing';
 
 vi.mock('server-only', () => ({}));
 const execute = vi.fn();
@@ -41,6 +42,21 @@ describe('configuração financeira individual do paciente', () => {
     expect(resolvePatientSessionAmountCents({ ...base, pricing: { category: 'acessivel', customAmountCents: null }, triageMode: 'PARTICULAR' })).toBe(7500);
     expect(resolvePatientSessionAmountCents({ ...base, pricing: { category: 'particular', customAmountCents: null }, triageMode: 'SOCIAL' })).toBe(13000);
     expect(resolvePatientSessionAmountCents({ ...base, pricing: { category: null, customAmountCents: null }, triageMode: 'SOCIAL' })).toBe(7500);
+  });
+
+  it('aplica a tabela por serviço e modalidade sem substituir um acordo individual', () => {
+    const attendancePrices = {
+      ...DEFAULT_ATTENDANCE_PRICES,
+      ORIENTACAO_PARENTAL: { social: 8500, particular: 14500 },
+      ORIENTACAO_PARENTAL_FAMILIA: { social: 19000, particular: 25000 },
+    };
+    const base = { attendancePrices, serviceKey: 'ORIENTACAO_PARENTAL', triageMode: 'FAMILIA_SOCIAL',
+      socialAmountCents: 7500, standardAmountCents: 13000 };
+    expect(resolvePatientSessionAmountCents({ ...base, pricing: { category: null, customAmountCents: null } })).toBe(19000);
+    expect(resolvePatientSessionAmountCents({ ...base, publico: 'Mulher adulta', pricing: { category: 'particular', customAmountCents: null } })).toBe(14500);
+    expect(resolvePatientSessionAmountCents({ ...base, pricing: { category: 'personalizado', customAmountCents: 6000 } })).toBe(6000);
+    expect(parseAttendancePrices({ ...attendancePrices, ORIENTACAO_PARENTAL: { social: -1, particular: 14500 } })).toBeUndefined();
+    expect(parseAttendancePrices({ ORIENTACAO_PARENTAL: { social: 8500, particular: 14500 } })).toBeUndefined();
   });
 
   it('atualiza somente o paciente da organização e devolve 404 se não o encontrar', async () => {

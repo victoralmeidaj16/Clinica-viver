@@ -9,7 +9,8 @@ import {
   type CanalAviso,
   type ConfiguracaoDoAviso,
 } from '@/lib/avisos/catalogo';
-import { renderizarModelo, validarModelo, type ValoresDoModelo } from '@/lib/avisos/modelo';
+import { renderizarModelo, validarAssuntoEmail, validarModelo, type ValoresDoModelo } from '@/lib/avisos/modelo';
+import type { FinalidadeEmailEditavel } from '@/lib/avisos/catalogoEmail';
 import type { AlteracaoConfiguracao } from '@/server/persistence/mysql/configuracaoGestaoRepository';
 import type { AutorDaSessao } from './autorGestao';
 import { gravarConfiguracaoGestao, lerConfiguracaoGestao, organizacaoPadrao } from './configuracaoGestao';
@@ -78,6 +79,26 @@ export async function modeloVigente(
   }
 }
 
+export async function modeloDeEmailVigente(
+  finalidade: FinalidadeEmailEditavel,
+  valores: ValoresDoModelo
+): Promise<{ assunto?: string; texto?: string; versao: number }> {
+  const aviso = avisoDoCatalogo(finalidade)!;
+  try {
+    const configuracao = await configuracaoDoAviso(aviso, organizacaoPadrao());
+    const assunto = configuracao.assunto && renderizarModelo(configuracao.assunto, valores).trim();
+    const texto = configuracao.texto && renderizarModelo(configuracao.texto, valores).trim();
+    const assuntoValido = assunto && assunto.length <= 200 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(assunto);
+    return {
+      ...(assuntoValido ? { assunto } : {}),
+      ...(texto ? { texto } : {}),
+      versao: assuntoValido || texto ? configuracao.versao : 0,
+    };
+  } catch {
+    return { versao: 0 };
+  }
+}
+
 /** Canal configurado, para os envios que não passam pelo WhatsApp (e-mail). */
 export async function canalDoAviso(finalidade: string, organizationId: string = organizacaoPadrao()): Promise<CanalAviso | null> {
   const aviso = avisoDoCatalogo(finalidade);
@@ -104,6 +125,7 @@ export async function avisoAtivo(finalidade: string, organizationId: string = or
 export interface VersaoDoModelo {
   versao: number;
   texto: string | null;
+  assunto?: string | null;
   canal: CanalAviso;
   ativo: boolean;
   alteradoEm: string;
@@ -125,6 +147,7 @@ function versoesDoHistorico(aviso: AvisoDoCatalogo, historico: readonly Alteraca
     return {
       versao: configuracao.versao,
       texto: configuracao.texto,
+      ...(aviso.email ? { assunto: configuracao.assunto ?? null } : {}),
       canal: configuracao.canal,
       ativo: configuracao.ativo,
       alteradoEm: linha.alteradoEm,
@@ -154,12 +177,15 @@ export async function listarModelosParaEditor(organizationId: string): Promise<M
 export async function salvarModeloDoAviso(
   organizationId: string,
   finalidade: unknown,
-  entrada: { texto?: unknown; canal?: unknown; ativo?: unknown },
+  entrada: { texto?: unknown; assunto?: unknown; canal?: unknown; ativo?: unknown },
   autor: AutorDaSessao
 ): Promise<ModeloParaEditor> {
   const aviso = typeof finalidade === 'string' ? avisoDoCatalogo(finalidade) : undefined;
   if (!aviso) throw new ApplicationError('INVALID_INPUT', 'Aviso desconhecido.', 400);
 
+  if (aviso.email && entrada.texto !== null && (typeof entrada.texto !== 'string' || !entrada.texto.trim())) {
+    throw new ApplicationError('INVALID_INPUT', 'Informe o texto do e-mail ou restaure o padrão.', 400);
+  }
   const texto = typeof entrada.texto === 'string' && entrada.texto.trim() ? entrada.texto.replace(/\r\n/g, '\n') : null;
   if (texto !== null) {
     const problemas = validarModelo(texto, aviso.campos.map((campo) => campo.nome), aviso.camposObrigatorios);
@@ -174,13 +200,25 @@ export async function salvarModeloDoAviso(
 
   const chave = PREFIXO_CHAVE_MODELO + aviso.finalidade;
   const atual = normalizarConfiguracao(aviso, (await lerConfiguracaoGestao<unknown>(organizationId, chave)).valor);
+  let assunto = atual.assunto;
+  if (aviso.email && entrada.assunto !== undefined) {
+    if (entrada.assunto !== null && typeof entrada.assunto !== 'string') {
+      throw new ApplicationError('INVALID_INPUT', 'Informe um assunto válido.', 400);
+    }
+    if (typeof entrada.assunto === 'string') {
+      const problemas = validarAssuntoEmail(entrada.assunto, aviso.email.camposAssunto);
+      if (problemas.length) throw new ApplicationError('INVALID_INPUT', problemas.join(' '), 400);
+    }
+    assunto = entrada.assunto?.trim() ?? null;
+  }
   const nova: ConfiguracaoDoAviso = {
     versao: atual.versao + 1,
     texto,
+    ...(aviso.email ? { assunto: assunto ?? null } : {}),
     canal: entrada.canal as CanalAviso,
     ativo: aviso.essencial ? true : aviso.ativacaoEm ? atual.ativo : entrada.ativo === true,
   };
-  if (nova.texto === atual.texto && nova.canal === atual.canal && nova.ativo === atual.ativo) {
+  if (nova.texto === atual.texto && nova.assunto === atual.assunto && nova.canal === atual.canal && nova.ativo === atual.ativo) {
     throw new ApplicationError('INVALID_INPUT', 'Nada mudou em relação à versão atual.', 400);
   }
   await gravarConfiguracaoGestao(organizationId, chave, nova, autor);

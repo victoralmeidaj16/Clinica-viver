@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { PublicoAtendimentoField } from './PublicoAtendimentoField';
+import { opcoesPublicoVitrine } from '@/lib/vitrinePublico';
 
-const render = (value = '', opcoes = ['Individual', 'Infantil', 'Adolescente'] as const) =>
+const render = (value = '', opcoes = opcoesPublicoVitrine('AVALIACAO', 'PARTICULAR')) =>
   renderToStaticMarkup(
     <PublicoAtendimentoField
       opcoes={opcoes}
@@ -16,8 +17,11 @@ const render = (value = '', opcoes = ['Individual', 'Infantil', 'Adolescente'] a
 describe('PublicoAtendimentoField', () => {
   it('renderiza somente as opções autorizadas para avaliação', () => {
     const markup = render();
-    expect(markup).toContain('Individual');
-    expect(markup).toContain('Infantil');
+    expect(markup).toContain('Mulher adulta');
+    expect(markup).toContain('Homem adulto');
+    expect(markup).toContain('Pessoa idosa');
+    expect(markup).toContain('Criança');
+    expect(markup).not.toContain('Individual');
     expect(markup).toContain('Adolescente');
     expect(markup).not.toContain('Casal');
     expect(markup).not.toContain('Família');
@@ -25,9 +29,9 @@ describe('PublicoAtendimentoField', () => {
   });
 
   it('mostra a especificação apenas quando Outro está selecionado', () => {
-    const opcoes = ['Individual', 'Outro'] as const;
+    const opcoes = ['Mulher adulta', 'Outro'] as const;
     const semOutro = renderToStaticMarkup(
-      <PublicoAtendimentoField opcoes={opcoes} value="Individual" outroValue="" onChange={vi.fn()} onOutroChange={vi.fn()} />,
+      <PublicoAtendimentoField opcoes={opcoes} value="Mulher adulta" outroValue="" onChange={vi.fn()} onOutroChange={vi.fn()} />,
     );
     const comOutro = renderToStaticMarkup(
       <PublicoAtendimentoField opcoes={opcoes} value="Outro" outroValue="gestante" onChange={vi.fn()} onOutroChange={vi.fn()} />,

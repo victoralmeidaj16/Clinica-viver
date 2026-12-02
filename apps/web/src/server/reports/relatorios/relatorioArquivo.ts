@@ -2,7 +2,7 @@ import 'server-only';
 
 import PDFDocument from 'pdfkit';
 import writeExcelFile, { type SheetData } from 'write-excel-file/node';
-import { formatarCelula, type ColunaRelatorio, type FiltrosAplicados } from '@/lib/relatorios/areas';
+import { formatarCelula, totaisDoRelatorio, type ColunaRelatorio, type FiltrosAplicados } from '@/lib/relatorios/areas';
 import { certificateAssets } from '@/server/certificados/certificateAssets';
 import type { RelatorioDaArea } from './relatoriosArea';
 
@@ -36,11 +36,13 @@ function valorPlanilha(valor: string | number | null | undefined, coluna: Coluna
 }
 
 function totais(relatorio: RelatorioDaArea): Map<string, number> {
-  const soma = new Map<string, number>();
-  for (const coluna of relatorio.area.colunas.filter((c) => c.tipo === 'moeda')) {
-    soma.set(coluna.chave, relatorio.linhas.reduce((n, linha) => n + (typeof linha[coluna.chave] === 'number' ? Number(linha[coluna.chave]) : 0), 0));
-  }
-  return soma;
+  return totaisDoRelatorio(relatorio.area.colunas, relatorio.linhas).somas;
+}
+
+/** Rótulo da linha de total, avisando quando há linhas canceladas fora da soma. */
+function rotuloDoTotal(relatorio: RelatorioDaArea): string {
+  const fora = totaisDoRelatorio(relatorio.area.colunas, relatorio.linhas).canceladasExcluidas;
+  return fora ? `Total (sem ${fora} cancelada${fora > 1 ? 's' : ''})` : 'Total';
 }
 
 async function planilha(relatorio: RelatorioDaArea): Promise<Buffer> {
@@ -49,7 +51,7 @@ async function planilha(relatorio: RelatorioDaArea): Promise<Buffer> {
   const cabecalho = colunas.map((c) => ({ value: c.rotulo, fontWeight: 'bold' as const }));
   const linhas = relatorio.linhas.map((linha) => colunas.map((c) => valorPlanilha(linha[c.chave], c)));
   const rodape = soma.size
-    ? [colunas.map((c, i) => (i === 0 ? { value: 'Total', fontWeight: 'bold' as const } : soma.has(c.chave)
+    ? [colunas.map((c, i) => (i === 0 ? { value: rotuloDoTotal(relatorio), fontWeight: 'bold' as const } : soma.has(c.chave)
       ? { value: soma.get(c.chave)!, type: Number, format: '"R$" #,##0.00', fontWeight: 'bold' as const } : null))]
     : [];
   const titulo = [[{ value: `${relatorio.area.titulo} — ${descricaoDosFiltros(relatorio)}`, fontWeight: 'bold' as const }], []];
@@ -118,7 +120,7 @@ function itensDoResumo(relatorio: RelatorioDaArea, soma: Map<string, number>) {
   const itens: Array<{ rotulo: string; valor: string; peso?: number }> = [{ rotulo: 'Registros', valor: String(linhas.length) }];
   if (area.periodoSobre) itens.push({ rotulo: `Período · ${area.periodoSobre}`, valor: textoDoPeriodo(filtros) });
   for (const coluna of area.colunas) {
-    if (soma.has(coluna.chave)) itens.push({ rotulo: `${coluna.rotulo} total`, valor: formatarCelula(soma.get(coluna.chave)!, 'moeda') });
+    if (soma.has(coluna.chave)) itens.push({ rotulo: `${coluna.rotulo} total${rotuloDoTotal(relatorio).slice(5)}`, valor: formatarCelula(soma.get(coluna.chave)!, 'moeda') });
   }
   if (area.filtros.some((f) => f !== 'periodo')) {
     const outros = (Object.entries(filtros) as Array<[keyof FiltrosAplicados, string | undefined]>)
@@ -226,7 +228,7 @@ function tabela(doc: PDFKit.PDFDocument, relatorio: RelatorioDaArea, soma: Map<s
   const limite = doc.page.height - 46;
   const celulas = relatorio.linhas.map((linha) => colunas.map((c) => formatarCelula(linha[c.chave], c.tipo)));
   const total = soma.size && celulas.length
-    ? colunas.map((c, i) => (i === 0 ? 'Total' : soma.has(c.chave) ? formatarCelula(soma.get(c.chave)!, 'moeda') : ''))
+    ? colunas.map((c, i) => (i === 0 ? rotuloDoTotal(relatorio) : soma.has(c.chave) ? formatarCelula(soma.get(c.chave)!, 'moeda') : ''))
     : null;
   const larguras = largurasDasColunas(doc, colunas, celulas, total, largura - PAD_CARD * 2);
   const xs = larguras.map((_, i) => MARGEM + PAD_CARD + larguras.slice(0, i).reduce((n, w) => n + w, 0));

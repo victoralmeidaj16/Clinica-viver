@@ -29,6 +29,14 @@ describe('confirmação do agendamento público', () => {
 
   const request = () => new Request('http://localhost/api/agenda/agendar', { method: 'POST', body: JSON.stringify({ token: 'a'.repeat(32), cpf: '12345678901', inicio: '2026-11-04T00:00:00.000Z' }) });
 
+  it('orienta a procurar a clínica quando o público impede a reserva', async () => {
+    mocks.book.mockResolvedValue({ ok: false, motivo: 'PUBLICO_INCOMPATIVEL' });
+    const response = await POST(request());
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ error: expect.stringContaining('clínica') });
+    expect(mocks.charge).not.toHaveBeenCalled();
+  });
+
   it('confirma todas as datas e sinaliza falha de emissão mesmo com perfil de pagamento disponível', async () => {
     const sessions = ['04', '11'].map((day) => ({ agendamentoId: day, inicio: `2026-11-${day}T12:00:00.000Z`,
       fim: `2026-11-${day}T12:50:00.000Z`, modalidade: 'online', linkPagamento: `/pagar/sessao/${day}` }));

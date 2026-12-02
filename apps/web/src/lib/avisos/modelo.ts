@@ -75,3 +75,10 @@ export function validarModelo(
   }
   return problemas;
 }
+
+export function validarAssuntoEmail(assunto: string, campos: readonly string[]): string[] {
+  if (assunto.length > 200 || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(assunto)) {
+    return ['O assunto deve ter até 200 caracteres em uma única linha.'];
+  }
+  return validarModelo(assunto, campos).map((problema) => problema.mensagem);
+}

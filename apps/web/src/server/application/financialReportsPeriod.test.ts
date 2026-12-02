@@ -151,6 +151,42 @@ describe('recebimentos do período independem da emissão da cobrança', () => {
   });
 });
 
+describe('cobrança cancelada no consolidado por psicólogo', () => {
+  it('conta só as cobranças ativas, como o resumo', async () => {
+    await repository.saveCharge({ ...charge, issuedAt: '2026-10-02T12:00:00Z', amountCents: 13000 });
+    await repository.savePayment({ id: 'payment-test', chargeId: charge.id, amountCents: 13000,
+      status: 'confirmed', method: 'card', receivedAt: '2026-10-10T12:00:00Z' });
+    await repository.saveCharge({ ...charge, id: 'cobranca-cancelada', sessionId: 'sessao-cancelada', amountCents: 13000,
+      status: 'cancelled', issuedAt: '2026-10-03T12:00:00Z' });
+    const report = await getClinicFinanceOverview(context, october);
+    expect(report.resumo).toMatchObject({ atendimentos: 1, faturadoCents: 13000 });
+    expect(report.porPsicologo).toMatchObject([{ atendimentos: 1, faturadoCents: 13000, recebidoCents: 13000 }]);
+    expect(report.atendimentos.map((item) => item.status).sort()).toEqual(['cancelled', 'paid']);
+  });
+});
+
+describe('taxa do provedor absorvida pela clínica (§ 9.04)', () => {
+  beforeEach(async () => {
+    await repository.saveCharge({ ...charge, amountCents: 13000 });
+    await repository.savePayment({ id: 'payment-test', chargeId: charge.id, amountCents: 13000,
+      status: 'confirmed', method: 'card', receivedAt: '2026-10-10T12:00:00Z' });
+    await repository.saveFee({ id: 'taxa-payment-test', paymentId: 'payment-test', organizationId: 'org-test',
+      type: 'provider', amountCents: 449, incurredAt: '2026-10-10T12:00:00Z', description: 'Taxa do cartão (Asaas)' });
+  });
+  it('mostra a taxa à parte no painel da Gestão sem alterar o crédito de 70% sobre o bruto', async () => {
+    expect((await getClinicFinanceOverview(context, october)).resumo).toMatchObject({
+      recebidoCents: 13000, creditoPsicologosCents: 9100, receitaClinicaCents: 3900,
+      taxasPagamentoCents: 449, receitaClinicaLiquidaCents: 3451,
+    });
+    expect((await getMyFinancialData(profissional, october)).professionalCreditCents).toBe(9100);
+  });
+  it('leva a taxa e a receita líquida ao CSV do Financeiro', async () => {
+    const csv = await exportClinicFinanceCsv(context, october);
+    expect(csv).toContain('Taxas de pagamento (absorvidas pela clínica);4,49');
+    expect(csv).toContain('Receita líquida da clínica;34,51');
+  });
+});
+
 describe('crédito da sessão custeada por empresa (especificação final, §§ 10.07 e 11.04)', () => {
   // Sessão de outubro confirmada em novembro; a empresa quita o boleto em dezembro.
   const novembro = { startDate: '2026-11-01T00:00:00-03:00', endDate: '2026-11-30T23:59:59.999-03:00' };

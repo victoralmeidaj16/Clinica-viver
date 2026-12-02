@@ -2,7 +2,31 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PatientRegistrationFields } from './PatientRegistrationFields';
-import { EMPTY_PATIENT_REGISTRATION } from './patientRegistration';
+import { EMPTY_PATIENT_REGISTRATION, escolherModalidade } from './patientRegistration';
+
+describe('convênio no cadastro manual (decisão de 25/11/2026)', () => {
+  const renderizar = (modalidade: string) => renderToStaticMarkup(<PatientRegistrationFields
+    form={{ ...EMPTY_PATIENT_REGISTRATION, servicoKey: 'PSICOTERAPIA', modalidade }} setForm={() => {}}
+    convenios={['Empresa Sintética']} conveniosCarregando={false} conveniosIndisponiveis={false}
+    temNomeSocial={false} onTemNomeSocialChange={() => {}}
+    habilitacao={{ status: 'APROVADO', servicosHabilitados: ['PSICOTERAPIA'], modalidadesAtendidas: ['ACESSIVEL_SOCIAL'] }} />);
+
+  it('não pergunta sobre convênio quando o agendamento é particular', () => {
+    expect(renderizar('PARTICULAR')).not.toContain('Conveniado com empresa parceira?');
+    expect(renderizar('FAMILIA_PARTICULAR')).not.toContain('Conveniado com empresa parceira?');
+    expect(renderizar('SOCIAL')).toContain('Conveniado com empresa parceira?');
+  });
+
+  it('descarta o convênio marcado ao trocar para uma modalidade particular', () => {
+    const conveniado = { ...EMPTY_PATIENT_REGISTRATION, modalidade: 'SOCIAL', possuiConvenio: 'SIM' as const, convenioSelecionado: 'Empresa Sintética' };
+    expect(escolherModalidade(conveniado, 'CASAL_PARTICULAR')).toMatchObject({
+      modalidade: 'CASAL_PARTICULAR', possuiConvenio: 'NAO', convenioSelecionado: '',
+    });
+    expect(escolherModalidade(conveniado, 'CASAL_SOCIAL')).toMatchObject({
+      modalidade: 'CASAL_SOCIAL', possuiConvenio: 'SIM', convenioSelecionado: 'Empresa Sintética',
+    });
+  });
+});
 
 describe('opções de atendimento do cadastro manual', () => {
   it('começa sem origem preenchida e permite não informar o período de preferência', () => {

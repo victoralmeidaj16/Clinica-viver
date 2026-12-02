@@ -72,11 +72,15 @@ export async function POST(request: Request) {
     const eventId = String(payload.id || `${eventType}:${paymentId}`);
     const rawDate = String(payment?.paymentDate || payment?.confirmedDate || new Date().toISOString());
     const receivedAt = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? `${rawDate}T12:00:00-03:00` : rawDate;
+    // O líquido permite registrar a taxa do provedor, que a clínica absorve (§ 9.04).
+    const netCents = payment?.netValue === undefined || payment.netValue === null
+      ? Number.NaN : Math.round(Number(payment.netValue) * 100);
     let result = await reconcileAsaasPayment({
       eventId,
       eventType,
       paymentId,
       amountCents,
+      ...(Number.isSafeInteger(netCents) ? { netCents } : {}),
       receivedAt,
       ...(typeof payment?.transactionReceiptUrl === 'string' ? { receiptUrl:payment.transactionReceiptUrl } : {}),
       billingType: String(payment?.billingType || 'UNDEFINED'),

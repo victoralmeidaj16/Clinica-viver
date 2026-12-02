@@ -7,7 +7,8 @@ import type { CadastroPsicologoRecord, TriagemPacienteRecord } from './persisten
 import { gerarTokenConfirmacao } from '@/server/viverMaisConfirmToken';
 import { usaEmail } from '@/lib/avisos/catalogo';
 import { registrarEnvioDeAviso, type SituacaoEnvioAviso } from '@/server/communication/avisosEnviosRepository';
-import { canalDoAviso } from './modelosAvisos';
+import { INTRODUCAO_OFERTA_RODIZIO, MODELOS_EMAIL } from '@/lib/avisos/catalogoEmail';
+import { canalDoAviso, modeloDeEmailVigente } from './modelosAvisos';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 
@@ -21,15 +22,17 @@ async function comCanalERegistro(
   chave: string,
   destino: string | undefined,
   referencia: string,
-  enviar: () => Promise<ResultadoEmailTriagem>
+  modelo: () => Promise<EdicaoEmail & { versao: number }>,
+  enviar: (edicao: EdicaoEmail) => Promise<ResultadoEmailTriagem>
 ): Promise<ResultadoEmailTriagem> {
   const canal = await canalDoAviso(finalidade).catch(() => null);
   if (canal && !usaEmail(canal)) return { situacao: 'canal_desligado' };
-  const resultado = await enviar();
+  const edicao = await modelo();
+  const resultado = await enviar(edicao);
   await registrarEnvioDeAviso({
     finalidade, chaveDedupe: chave, canal: 'email',
     destinatarioTipo: finalidade === 'recebimento_paciente' ? 'paciente' : 'psicologo',
-    destino, referencia, situacao: resultado.situacao as SituacaoEnvioAviso, modeloVersao: 0,
+    destino, referencia, situacao: resultado.situacao as SituacaoEnvioAviso, modeloVersao: edicao.versao,
   });
   return resultado;
 }
@@ -47,6 +50,8 @@ type SituacaoEmail =
 export interface ResultadoEmailTriagem {
   situacao: SituacaoEmail;
 }
+
+type EdicaoEmail = { assunto?: string; texto?: string };
 
 interface ConteudoEmail {
   subject: string;
@@ -83,19 +88,21 @@ function configuracaoEmail() {
 }
 
 export function conteudoTriagemRecebida(
-  lead: TriagemPacienteRecord
+  lead: TriagemPacienteRecord,
+  edicao?: EdicaoEmail
 ): ConteudoEmail {
   const nomePaciente = lead.nomeSocial?.trim() || lead.nomePaciente?.trim() || 'Paciente';
   const nomePacienteSeguro = escaparHtml(nomePaciente);
   const protocoloSeguro = escaparHtml(lead.protocolo);
   const servicoSeguro = escaparHtml(lead.servico || 'Psicoterapia');
+  const textoPadrao = MODELOS_EMAIL.email_recebimento_paciente.modeloPadrao;
 
   return {
-    subject: `Solicitação de Agendamento Recebida (${lead.protocolo}) — Viver Mais Psicologia`,
+    subject: edicao?.assunto ?? `Solicitação de Agendamento Recebida (${lead.protocolo}) — Viver Mais Psicologia`,
     text: [
       `Olá, ${nomePaciente}!`,
       '',
-      'Recebemos com sucesso a sua solicitação de agendamento na Clínica Viver Mais Psicologia.',
+      edicao?.texto ?? textoPadrao,
       '',
       `Protocolo de Acompanhamento: ${lead.protocolo}`,
       `Paciente: ${nomePaciente}`,
@@ -114,7 +121,7 @@ export function conteudoTriagemRecebida(
     html: `<div style="font-family: Arial, sans-serif; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 20px; line-height: 1.6;">
       <h2 style="color: #6b21a8; margin-top: 0;">Solicitação de Agendamento Recebida</h2>
       <p>Olá, <strong>${nomePacienteSeguro}</strong>!</p>
-      <p>Recebemos com sucesso a sua solicitação de atendimento na <strong>Clínica Viver Mais Psicologia</strong>.</p>
+      <p>${edicao?.texto ? escaparHtml(edicao.texto).replace(/\n/g, '<br>') : 'Recebemos com sucesso a sua solicitação de atendimento na <strong>Clínica Viver Mais Psicologia</strong>.'}</p>
 
       <div style="background-color: #f3e8ff; border: 1px solid #d8b4fe; border-radius: 12px; padding: 16px; margin: 20px 0;">
         <p style="margin: 0 0 8px 0;"><strong>Protocolo:</strong> <span style="font-family: monospace; font-size: 1.1em; color: #581c87;">${protocoloSeguro}</span></p>
@@ -145,11 +152,16 @@ export async function avisarTriagemRecebidaPorEmail(
   lead: TriagemPacienteRecord
 ): Promise<ResultadoEmailTriagem> {
   return comCanalERegistro('recebimento_paciente', `email-recebimento:${lead.id}`, lead.email,
-    `protocolo:${lead.protocolo}`, () => enviarTriagemRecebida(lead));
+    `protocolo:${lead.protocolo}`, () => modeloDeEmailVigente('email_recebimento_paciente', {
+      nome_paciente: lead.nomeSocial?.trim() || lead.nomePaciente?.trim() || 'Paciente',
+      protocolo: lead.protocolo,
+      servico: lead.servico || 'Psicoterapia',
+    }), (edicao) => enviarTriagemRecebida(lead, edicao));
 }
 
 async function enviarTriagemRecebida(
-  lead: TriagemPacienteRecord
+  lead: TriagemPacienteRecord,
+  edicao: EdicaoEmail
 ): Promise<ResultadoEmailTriagem> {
   const destinatario = normalizarEmail(lead.email);
   if (!destinatario) return { situacao: 'destinatario_invalido' };
@@ -160,7 +172,7 @@ async function enviarTriagemRecebida(
     return { situacao: 'provedor_desconfigurado' };
   }
 
-  const conteudo = conteudoTriagemRecebida(lead);
+  const conteudo = conteudoTriagemRecebida(lead, edicao);
 
   try {
     const response = await fetch(RESEND_ENDPOINT, {
@@ -237,10 +249,21 @@ function rotuloModalidade(modalidade?: string): string {
 const ORIENTACOES_NO_ACEITE =
   'Ao aceitar, o paciente recebe as orientações da clínica e você assume o contato para combinar o primeiro horário.';
 
+function contextoDaOferta(tipo: TipoAlocacaoLead) {
+  const direta = tipo === 'ESCOLHA_DIRETA';
+  return {
+    motivo_oferta: direta ? 'Um paciente escolheu você na Vitrine' : 'Você foi selecionado no Rodízio',
+    introducao_oferta: direta
+      ? 'Um paciente escolheu você diretamente na Vitrine da clínica para iniciar os atendimentos.'
+      : INTRODUCAO_OFERTA_RODIZIO,
+  };
+}
+
 export function conteudoAlocacaoPsicologo(
   lead: TriagemPacienteRecord,
   psicologo: CadastroPsicologoRecord,
-  tipoAlocacao: TipoAlocacaoLead = lead.tipoAlocacao ?? 'RODIZIO'
+  tipoAlocacao: TipoAlocacaoLead = lead.tipoAlocacao ?? 'RODIZIO',
+  edicao?: EdicaoEmail
 ): ConteudoEmail {
   const nomePsicologo = psicologo.nomeSocial?.trim() || psicologo.nomeCompleto.trim();
   const nomePaciente = lead.nomeSocial?.trim()
@@ -264,13 +287,9 @@ export function conteudoAlocacaoPsicologo(
 
   const isEscolhaDireta = tipoAlocacao === 'ESCOLHA_DIRETA';
 
-  const assunto = isEscolhaDireta
-    ? `[Novo Paciente] Um paciente escolheu você na Vitrine (${lead.protocolo}) — Viver Mais Psicologia`
-    : `[Novo Paciente] Você foi selecionado no Rodízio (${lead.protocolo}) — Viver Mais Psicologia`;
-
-  const subtituloDestaque = isEscolhaDireta
-    ? 'Um paciente escolheu você diretamente na Vitrine da clínica para iniciar os atendimentos.'
-    : 'Você foi selecionado pelo sistema no Rodízio Inteligente de Atendimentos da clínica com base no seu perfil, turno e modalidades.';
+  const { motivo_oferta, introducao_oferta } = contextoDaOferta(tipoAlocacao);
+  const assunto = edicao?.assunto ?? `[Novo Paciente] ${motivo_oferta} (${lead.protocolo}) — Viver Mais Psicologia`;
+  const subtituloDestaque = edicao?.texto ? escaparHtml(edicao.texto).replace(/\n/g, '<br>') : introducao_oferta;
 
   const badgeTexto = isEscolhaDireta
     ? '✨ Paciente escolheu você diretamente na Vitrine'
@@ -293,9 +312,9 @@ export function conteudoAlocacaoPsicologo(
   const linhasTexto = [
     `Olá, ${nomePsicologo}!`,
     '',
-    isEscolhaDireta
+    edicao?.texto ?? (isEscolhaDireta
       ? 'Você recebeu uma nova solicitação de atendimento por ESCOLHA DIRETA na Vitrine da Clínica Viver Mais Psicologia.'
-      : 'Você foi selecionado no RODÍZIO INTELIGENTE de atendimentos da Clínica Viver Mais Psicologia.',
+      : 'Você foi selecionado no RODÍZIO INTELIGENTE de atendimentos da Clínica Viver Mais Psicologia.'),
     '',
     `⏰ ATENÇÃO AO PRAZO PARA RESPOSTA (${prazo.toUpperCase()}):`,
     `• Você tem até ${prazo} para aceitar ou recusar esta solicitação pelo link abaixo.`,
@@ -442,13 +461,18 @@ export async function avisarAlocacaoPsicologoPorEmail(
   tipoAlocacao: TipoAlocacaoLead = lead.tipoAlocacao ?? 'RODIZIO'
 ): Promise<ResultadoEmailTriagem> {
   return comCanalERegistro('alocacao_psicologo', `email-alocacao:${lead.id}:${psicologo.id}`, psicologo.email,
-    `protocolo:${lead.protocolo}`, () => enviarAlocacaoPsicologo(lead, psicologo, tipoAlocacao));
+    `protocolo:${lead.protocolo}`, () => modeloDeEmailVigente('email_alocacao_psicologo', {
+      ...contextoDaOferta(tipoAlocacao),
+      nome_profissional: psicologo.nomeSocial?.trim() || psicologo.nomeCompleto.trim(),
+      protocolo: lead.protocolo,
+    }), (edicao) => enviarAlocacaoPsicologo(lead, psicologo, tipoAlocacao, edicao));
 }
 
 async function enviarAlocacaoPsicologo(
   lead: TriagemPacienteRecord,
   psicologo: CadastroPsicologoRecord,
-  tipoAlocacao: TipoAlocacaoLead
+  tipoAlocacao: TipoAlocacaoLead,
+  edicao: EdicaoEmail
 ): Promise<ResultadoEmailTriagem> {
   const destinatario = normalizarEmail(psicologo.email);
   if (!destinatario) return { situacao: 'destinatario_invalido' };
@@ -459,7 +483,7 @@ async function enviarAlocacaoPsicologo(
     return { situacao: 'provedor_desconfigurado' };
   }
 
-  const conteudo = conteudoAlocacaoPsicologo(lead, psicologo, tipoAlocacao);
+  const conteudo = conteudoAlocacaoPsicologo(lead, psicologo, tipoAlocacao, edicao);
 
   try {
     const response = await fetch(RESEND_ENDPOINT, {

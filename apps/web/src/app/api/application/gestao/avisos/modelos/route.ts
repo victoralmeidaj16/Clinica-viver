@@ -25,7 +25,7 @@ export async function PUT(request: Request) {
     const { sessao, autor } = await exigirGestaoComAutor();
     const body = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const modelo = await salvarModeloDoAviso(sessao.organizationId, body.finalidade,
-      { texto: body.texto, canal: body.canal, ativo: body.ativo }, autor);
+      { texto: body.texto, assunto: body.assunto, canal: body.canal, ativo: body.ativo }, autor);
     return NextResponse.json({ success: true, data: modelo });
   } catch (error) {
     return falhaGestao(error, 'Erro ao salvar modelo de aviso', 'Falha ao salvar o modelo.');

@@ -7,10 +7,9 @@ import {
   CATALOGO_AVISOS,
   ROTULO_CANAL,
   ROTULO_DESTINATARIO,
-  type CanalAviso,
 } from '@/lib/avisos/catalogo';
 import { chamarGestao, dataHoraBr } from '@/components/gestao/gestaoApi';
-import { EditorModeloAviso, type ModeloDoEditor } from './EditorModeloAviso';
+import { EditorModeloAviso, type EdicaoDeAviso, type ModeloDoEditor } from './EditorModeloAviso';
 
 const URL = '/api/application/gestao/avisos/modelos';
 
@@ -33,13 +32,13 @@ export function PainelModelosAvisos() {
 
   useEffect(() => { void Promise.resolve().then(carregar); }, [carregar]);
 
-  async function salvar(finalidade: string, entrada: { texto: string | null; canal: CanalAviso; ativo: boolean }) {
+  async function salvar(finalidade: string, entrada: EdicaoDeAviso) {
     setSalvando(true);
     setAviso(null);
     try {
       const atualizado = await chamarGestao<ModeloDoEditor>(URL, { finalidade, ...entrada }, 'PUT');
       setModelos((atual) => atual?.map((item) => (item.finalidade === finalidade ? atualizado : item)) ?? null);
-      setAviso(`Versão ${atualizado.configuracao.versao} gravada. Os próximos envios já usam este texto.`);
+      setAviso(`Versão ${atualizado.configuracao.versao} gravada. A atualização vale para os próximos envios.`);
       setErro(null);
     } catch (causa) {
       setErro(causa instanceof Error ? causa.message : 'Falha ao salvar.');

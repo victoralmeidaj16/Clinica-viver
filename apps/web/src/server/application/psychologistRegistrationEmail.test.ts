@@ -113,6 +113,21 @@ describe('e-mails do credenciamento de psicólogo', () => {
     expect(enviado.attachments).toEqual([{ filename: 'comprovante.pdf', content: comprovante.pdf.toString('base64') }]);
   });
 
+  it('escapa o texto personalizado no HTML e preserva o botão de ativação', () => {
+    const ativacao = 'https://example.test/ativar-conta?token=ficticio';
+    const conteudo = conteudoCadastroAprovado('Ana', 'https://example.test/login', ativacao, undefined, {
+      assunto: 'Bem-vinda à clínica',
+      texto: 'Orientação <personalizada>.',
+    });
+
+    expect(conteudo.subject).toBe('Bem-vinda à clínica');
+    expect(conteudo.text).toContain('Orientação <personalizada>.');
+    expect(conteudo.text).toContain(ativacao);
+    expect(conteudo.html).toContain('Orientação &lt;personalizada&gt;.');
+    expect(conteudo.html).toContain(`href="${ativacao}"`);
+    expect(conteudo.html).not.toContain('Orientação <personalizada>.');
+  });
+
   it('devolve o motivo sanitizado quando o Resend recusa o envio', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       name: 'validation_error',

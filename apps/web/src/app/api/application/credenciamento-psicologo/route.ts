@@ -15,6 +15,7 @@ import { isBrazilUf } from '@/lib/brazilLocations';
 import { municipioPertenceAoEstado } from '@/server/application/brazilLocalities';
 import { validateGender } from '@/lib/gender';
 import {
+  cadastroParaPerfil,
   derivarModalidadesAtendidas,
   derivarServicosHabilitados,
 } from '@/server/application/psychologistRegistration';
@@ -107,7 +108,7 @@ export async function GET() {
     const { cadastrosPsicologos: cadastros } = await getCaptureRepository().read();
     const posicoes = posicoesDoRodizio(cadastros);
     const data = (await comEstadoDeAcesso(cadastros)).map((cadastro) => ({
-      ...cadastro, rodizio: posicoes.get(cadastro.id),
+      ...cadastroParaPerfil(cadastro), rodizio: posicoes.get(cadastro.id),
     }));
     return NextResponse.json({ success: true, data });
   } catch (error) {

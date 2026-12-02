@@ -15,12 +15,9 @@ export type ModalidadeVitrineKey =
   | 'FAMILIA_SOCIAL'
   | 'FAMILIA_PARTICULAR';
 
-const PUBLICOS_INDIVIDUAIS: readonly PublicoVitrine[] = [
-  'Individual',
-  'Infantil',
-  'Adolescente',
-  'Outro',
-];
+const ADULTOS = ['Mulher adulta', 'Homem adulto', 'Pessoa idosa'] as const;
+const PUBLICOS_AVALIACAO = [...ADULTOS, 'Criança', 'Adolescente'] as const;
+const PUBLICOS_INDIVIDUAIS = [...PUBLICOS_AVALIACAO, 'Outro'] as const;
 
 const MODALIDADES_POR_SERVICO: Readonly<Record<ServicoVitrineKey, readonly ModalidadeVitrineKey[]>> = {
   PSICOTERAPIA: ['SOCIAL', 'PARTICULAR'],
@@ -36,16 +33,18 @@ export function opcoesPublicoVitrine(
   servicoKey: ServicoVitrineKey,
   modalidade: ModalidadeVitrineKey,
 ): readonly PublicoVitrine[] {
-  if (servicoKey === 'AVALIACAO') return ['Individual', 'Infantil', 'Adolescente'];
+  if (servicoKey === 'AVALIACAO') return PUBLICOS_AVALIACAO;
   if (servicoKey === 'PSICOTERAPIA_CASAL') return ['Casal'];
   if (servicoKey === 'ORIENTACAO_PARENTAL') {
-    return modalidade.startsWith('FAMILIA') ? ['Família'] : ['Individual'];
+    return modalidade.startsWith('FAMILIA') ? ['Família'] : ADULTOS;
   }
   return PUBLICOS_INDIVIDUAIS;
 }
 
 function publicoBase(publico: string): string {
-  return publico.trim().toLowerCase().startsWith('outro:') ? 'Outro' : publico.trim();
+  const valor = publico.trim();
+  if (valor === 'Infantil') return 'Criança';
+  return /^outro:\s*\S/i.test(valor) ? 'Outro' : valor;
 }
 
 export function publicoVitrinePermitido(
@@ -53,15 +52,18 @@ export function publicoVitrinePermitido(
   modalidade: string | undefined,
   publico: string | undefined,
 ): boolean {
-  if (!servicoKey || !modalidade || !publico || !SERVICOS.has(servicoKey as ServicoVitrineKey)) {
-    return false;
-  }
+  if (!publico || publico.trim() === 'Outro') return false;
+  return opcoesPublicoDoPedido(servicoKey, modalidade).includes(publicoBase(publico) as PublicoVitrine);
+}
 
+export function opcoesPublicoDoPedido(
+  servicoKey: string | undefined,
+  modalidade: string | undefined,
+): readonly PublicoVitrine[] {
+  if (!servicoKey || !modalidade || !SERVICOS.has(servicoKey as ServicoVitrineKey)) return [];
   const servico = servicoKey as ServicoVitrineKey;
-  if (!MODALIDADES_POR_SERVICO[servico].includes(modalidade as ModalidadeVitrineKey)) return false;
-
-  return opcoesPublicoVitrine(servico, modalidade as ModalidadeVitrineKey)
-    .includes(publicoBase(publico) as PublicoVitrine);
+  if (!MODALIDADES_POR_SERVICO[servico].includes(modalidade as ModalidadeVitrineKey)) return [];
+  return opcoesPublicoVitrine(servico, modalidade as ModalidadeVitrineKey);
 }
 
 export function ajustarPublicoVitrineAtual(
@@ -70,6 +72,6 @@ export function ajustarPublicoVitrineAtual(
   atual: string,
 ): string {
   const opcoes = opcoesPublicoVitrine(servicoKey, modalidade);
-  if (opcoes.includes(publicoBase(atual) as PublicoVitrine)) return atual;
+  if (opcoes.includes(publicoBase(atual) as PublicoVitrine)) return atual === 'Infantil' ? 'Criança' : atual;
   return opcoes.length === 1 ? opcoes[0] : '';
 }

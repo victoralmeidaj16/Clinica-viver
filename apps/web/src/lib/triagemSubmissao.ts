@@ -4,6 +4,7 @@ import { validCpf } from './cpf';
 import { validateGender, type GenderValue } from './gender';
 import { normalizarTurnosPreferencia } from './turnos';
 import { publicoVitrinePermitido } from './vitrinePublico';
+import { erroDadosDoPublico } from './publicoPaciente';
 import {
   pacienteMenorDeIdade,
   validarResponsavelFinanceiro,
@@ -294,6 +295,8 @@ export function validarSubmissaoTriagem(
   ) {
     return recusa('Selecione uma combinação válida de serviço e público para continuar.');
   }
+  const erroPublico = erroDadosDoPublico({ paraQuemE, genero: genero.gender, dataNascimento, idade });
+  if (erroPublico) return recusa(erroPublico);
   const modalidadeParticular = modalidade?.toUpperCase().includes('PARTICULAR');
 
   // Criança ou adolescente (6.03 e seção 15): o responsável é obrigatório onde

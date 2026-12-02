@@ -19,6 +19,7 @@ import type {
   TriagemPacienteRecord,
 } from './persistence';
 import { generoProfissional } from '@/lib/gender';
+import { publicoDoPedido } from '@/lib/publicoPaciente';
 import { normalizarTurnoPreferencia, normalizarTurnosPreferencia } from '@/lib/turnos';
 import { foraPorVinculoAcademico } from '@/lib/turmaEncerrada';
 import { PUBLICO_ALVO } from '@/components/forms/opcoesPsicologo';
@@ -188,6 +189,7 @@ export function paraPsicologoPerfil(
   record: CadastroPsicologoRecord,
   agora: Date = new Date()
 ): PsicologoPerfil {
+  const servicosHabilitados = servicosEfetivos(record);
   return {
     id: record.id,
     // Nome social tem prioridade de exibição — é o nome que a pessoa usa, e é
@@ -205,7 +207,7 @@ export function paraPsicologoPerfil(
     modalidadesAtendidas: normalizarLista(record.modalidadesAtendidas, normalizarModalidade),
     modalidadeAtendimento: formatoEfetivo(record) ?? record.modalidadeAtendimento,
     abordagem: record.especialidade,
-    servicosHabilitados: servicosEfetivos(record),
+    servicosHabilitados,
     temposAtendimento: record.temposAtendimento
       ? record.permissoesEfetivas?.tempos.length
         ? record.temposAtendimento.filter((tempo) => record.permissoesEfetivas!.tempos.includes(tempo))
@@ -225,7 +227,7 @@ export function paraPsicologoPerfil(
     // sem tocar na pausa manual.
     pausadoNoRodizio:
       (record.pausadoNoRodizio ?? false) ||
-      Boolean(record.reconfiguracaoAtendimentoPendente) ||
+      (record.servicosHabilitados !== undefined && !servicosHabilitados.length) ||
       Boolean(ausenciaVigente(record, agora)) ||
       // Sai só quando nenhum vínculo acadêmico aprovado continua válido (1.04),
       // ou quando o formato do cadastro não cabe em nenhum curso válido.
@@ -256,6 +258,7 @@ export function rosterAtivo(snapshot: PersistedSnapshot): CadastroPsicologoRecor
  */
 function paraLeadTriagem(
   record: TriagemPacienteRecord,
+  agora: Date,
   opcoes: { ignorarPreferenciaGenero?: boolean } = {}
 ): LeadTriagem | null {
   const turno = normalizarTurnosPreferencia(record.turno);
@@ -279,7 +282,7 @@ function paraLeadTriagem(
     nomeSocial: undefined,
     confirmadoPeloPsicologoEm: record.confirmadoEm,
     slaExpirado: record.slaExpirado ?? false,
-    paraQuemE: record.paraQuemE,
+    paraQuemE: publicoDoPedido(record, agora),
     especificarNecessidades: record.especificarNecessidades,
     necessidadesPaciente: record.necessidadesPaciente ? [...record.necessidadesPaciente] : undefined,
     necessidadesOutro: record.necessidadesOutro,
@@ -472,7 +475,7 @@ export function alocarLead(
   agora: Date = new Date()
 ): ResultadoAlocacao {
   snapshot = recalcularPacientesAtivos(snapshot);
-  const lead = paraLeadTriagem(leadRecord);
+  const lead = paraLeadTriagem(leadRecord, agora);
   const roster = rosterAtivo(snapshot);
 
   if (!lead || roster.length === 0) {
@@ -609,7 +612,7 @@ export function listarPsicologosCompativeis(
   opcoes: { ignorarCapacidade?: boolean } = {}
 ): CadastroPsicologoRecord[] {
   const atual = recalcularPacientesAtivos(snapshot);
-  const lead = paraLeadTriagem(leadRecord, { ignorarPreferenciaGenero: true });
+  const lead = paraLeadTriagem(leadRecord, agora, { ignorarPreferenciaGenero: true });
   if (!lead) return [];
 
   return rosterAtivo(atual).filter((psicologo) =>
@@ -648,7 +651,7 @@ export function devolverAoRodizio(
     return { situacao: 'nao_aplicavel', snapshot: atual, lead: leadRecord };
   }
 
-  const lead = paraLeadTriagem(leadRecord);
+  const lead = paraLeadTriagem(leadRecord, agora);
   const jaTentados = leadRecord.psicologosJaTentados ?? [];
   const excluidos = new Set([...jaTentados, ...(opcoes.excluirPsicologos ?? [])]);
   const candidatos = rosterAtivo(atual).filter((psi) => !excluidos.has(psi.id));
@@ -868,7 +871,7 @@ export function varrerSla(
       continue;
     }
 
-    const lead = paraLeadTriagem(leadRecord);
+    const lead = paraLeadTriagem(leadRecord, agora);
     if (!lead) continue;
 
     // O roster é relido a cada iteração: um transbordo anterior nesta mesma
@@ -1062,7 +1065,7 @@ export function encaminharParaProximo(
     };
   }
 
-  const lead = paraLeadTriagem(leadRecord);
+  const lead = paraLeadTriagem(leadRecord, agora);
   const jaTentados = [...(leadRecord.psicologosJaTentados ?? []), psicologoAtualId];
   const candidatos = rosterAtivo(atual).filter((psi) => !jaTentados.includes(psi.id));
 

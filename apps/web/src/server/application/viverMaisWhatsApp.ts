@@ -1,4 +1,6 @@
-import { resolveAttendancePricing } from '@/lib/attendancePricing';
+import { resolveAttendancePricing, type AttendancePrices } from '@/lib/attendancePricing';
+import { precosConfigurados } from './precosAtendimento';
+import { organizacaoPadrao } from './configuracaoGestao';
 import { deliverWhatsApp } from '@/server/communication/whatsappDelivery';
 import { rotuloTurnoPreferencia } from '@/lib/turnos';
 import 'server-only';
@@ -277,13 +279,13 @@ export function textoParaPsicologo(
 /**
  * Determina o rótulo do serviço, da modalidade e o valor para exibição na mensagem ao paciente.
  */
-export function resolverPrecoEModalidade(lead: TriagemPacienteRecord): {
+export function resolverPrecoEModalidade(lead: TriagemPacienteRecord, precos?: AttendancePrices): {
   servico: string;
   modalidadeRotulo: string;
   valor: string;
 } {
   const servico = lead.servico?.trim() || 'Psicoterapia Individual';
-  const { modalidadeRotulo, valor } = resolveAttendancePricing(servico, lead.modalidade);
+  const { modalidadeRotulo, valor } = resolveAttendancePricing(lead.servicoKey || servico, lead.modalidade, precos);
 
   return { servico, modalidadeRotulo, valor };
 }
@@ -301,6 +303,7 @@ export interface OpcoesPagamentoPaciente {
   custeadoPelaEmpresa?: boolean;
   convenioNome?: string;
   valorPersonalizadoCentavos?: number;
+  precosPadrao?: AttendancePrices;
 }
 
 function formatarReaisCentavos(centavos: number): string {
@@ -381,7 +384,7 @@ export function variaveisParaPaciente(
   const saudacao = responsavel
     ? [`Olá, ${responsavel.nome}! 💜`, `Esta mensagem é sobre o atendimento de ${nomePaciente}, de quem você é responsável.`]
     : [`Olá, ${nomePaciente}! 💜`];
-  const { servico, modalidadeRotulo, valor } = resolverPrecoEModalidade(lead);
+  const { servico, modalidadeRotulo, valor } = resolverPrecoEModalidade(lead, opcoes?.precosPadrao);
   const custeado = opcoes?.custeadoPelaEmpresa === true;
   const valorPersonalizado =
     !custeado && Number.isSafeInteger(opcoes?.valorPersonalizadoCentavos) && (opcoes?.valorPersonalizadoCentavos ?? 0) > 0
@@ -438,13 +441,16 @@ export async function avisarConfirmacaoPaciente(
   opcoes?: OpcoesPagamentoPaciente
 ): Promise<ResultadoEnvio> {
   const pagamento = opcoes ?? (await resolverPagamentoPaciente(lead));
+  const precosPadrao = pagamento.custeadoPelaEmpresa || pagamento.valorPersonalizadoCentavos
+    ? undefined : await precosConfigurados(organizacaoPadrao());
+  const pagamentoComTabela = { ...pagamento, precosPadrao };
   return enviarTexto(
     responsavelDoPrimeiroContato(lead)?.telefone || lead.telefone,
-    textoParaPaciente(lead, pagamento),
+    textoParaPaciente(lead, pagamentoComTabela),
     'confirmacao_triagem_paciente',
     `confirmacao-paciente:${lead.id}`,
     false,
-    { variaveis: variaveisParaPaciente(lead, pagamento), referencia: `protocolo:${lead.protocolo}` }
+    { variaveis: variaveisParaPaciente(lead, pagamentoComTabela), referencia: `protocolo:${lead.protocolo}` }
   );
 }
 

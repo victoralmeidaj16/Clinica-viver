@@ -9,7 +9,7 @@ function motivoForaDaFila(cadastro: CadastroPsicologoRecord, perfil: PsicologoPe
   if (cadastro.status !== 'APROVADO') return 'Cadastro recusado';
   if (cadastro.turmaEncerrada) return 'Turma encerrada';
   if (cadastro.pausadoNoRodizio) return 'Pausado pela gestão';
-  if (cadastro.reconfiguracaoAtendimentoPendente) return 'Cadastro de atendimento pendente';
+  if (cadastro.servicosHabilitados !== undefined && !perfil.servicosHabilitados?.length) return 'Sem serviço autorizado pela clínica';
   if (ausenciaVigente(cadastro, agora)) return 'Ausente na agenda';
   if (perfil.pacientesAtivosCount >= perfil.limitePacientesAtivos) return 'Capacidade esgotada';
   if (!perfil.turnosDisponiveis.length) return 'Sem turno válido cadastrado';

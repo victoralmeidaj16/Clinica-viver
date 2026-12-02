@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import type { CadastroPsicologoRecord } from './persistence';
-import { aplicarMudancas, assertDecisaoDoPedidoAtual, CAMPOS_DA_GESTAO, CAMPOS_DO_PROPRIO_PSICOLOGO, derivarModalidadesAtendidas, validarCorpo } from './psychologistRegistration';
+import { aplicarMudancas, assertDecisaoDoPedidoAtual, cadastroParaPerfil, CAMPOS_DA_GESTAO, CAMPOS_DO_PROPRIO_PSICOLOGO, derivarModalidadesAtendidas, validarCorpo } from './psychologistRegistration';
 
 const cadastro = (mudancas: Partial<CadastroPsicologoRecord> = {}): CadastroPsicologoRecord => ({
   id: 'psi-1',
@@ -21,39 +21,46 @@ describe('estado operacional do psicólogo', () => {
   const psicanalise = 'Programa de Estudos e Pós-graduação em Psicanálise';
   const avaliacao = 'Pós-graduação em Avaliação Psicológica';
 
-  it('exige nova seleção do profissional após a gestão trocar a pós, mesmo enviando opções antigas', () => {
+  it('aplica curso, serviços e públicos da gestão na mesma edição', () => {
     const resultado = aplicarMudancas(cadastro({ posGraduacaoViverMais: psicanalise,
       publicoAlvo: ['Casais'], servicosPrestados: ['Atendimento Psicológico'], servicosHabilitados: ['PSICOTERAPIA'],
     }), { posGraduacaoViverMais: avaliacao, servicosPrestados: ['Avaliação Psicológica'], publicoAlvo: ['Criança'] }, CAMPOS_DA_GESTAO);
-    expect(resultado).toMatchObject({ reconfiguracaoAtendimentoPendente: true, publicoAlvo: [],
-      servicosPrestados: [], servicosHabilitados: [] });
+    expect(resultado).toMatchObject({ posGraduacaoViverMais: avaliacao, reconfiguracaoAtendimentoPendente: false,
+      publicoAlvo: ['Criança'], servicosPrestados: ['Avaliação Psicológica'], servicosHabilitados: ['AVALIACAO'] });
   });
 
-  it('permite ao próprio psicólogo concluir a pendência somente com públicos e serviços compatíveis', () => {
-    const pendente = cadastro({ posGraduacaoViverMais: avaliacao, reconfiguracaoAtendimentoPendente: true,
+  it('reserva à gestão a homologação de serviços mesmo em uma pendência antiga', () => {
+    const antigo = cadastro({ posGraduacaoViverMais: avaliacao, reconfiguracaoAtendimentoPendente: true,
       publicoAlvo: [], servicosPrestados: [], servicosHabilitados: [], pausadoNoRodizio: true });
-    expect(() => aplicarMudancas(pendente, { publicoAlvo: ['Criança'] }, CAMPOS_DO_PROPRIO_PSICOLOGO)).toThrow(/públicos e serviços/);
-    expect(() => aplicarMudancas(pendente, { publicoAlvo: ['Casais'], servicosPrestados: ['Avaliação Psicológica'] }, CAMPOS_DO_PROPRIO_PSICOLOGO)).toThrow(/públicos permitidos/);
-    expect(() => aplicarMudancas(pendente, { publicoAlvo: ['Criança'], servicosPrestados: ['Atendimento Psicológico'] }, CAMPOS_DO_PROPRIO_PSICOLOGO)).toThrow(/serviços permitidos/);
-    expect(aplicarMudancas(pendente, { publicoAlvo: ['Criança'], servicosPrestados: ['Avaliação Psicológica'] }, CAMPOS_DO_PROPRIO_PSICOLOGO))
-      .toMatchObject({ reconfiguracaoAtendimentoPendente: false, publicoAlvo: ['Criança'],
-        servicosPrestados: ['Avaliação Psicológica'], servicosHabilitados: ['AVALIACAO'], pausadoNoRodizio: true });
+    const escolhas = { publicoAlvo: ['Criança'], servicosPrestados: ['Avaliação Psicológica'], servicosHabilitados: ['AVALIACAO'] };
+    expect(aplicarMudancas(antigo, escolhas, CAMPOS_DO_PROPRIO_PSICOLOGO))
+      .toMatchObject({ servicosPrestados: [], servicosHabilitados: [], pausadoNoRodizio: true });
+    expect(aplicarMudancas(antigo, escolhas, CAMPOS_DA_GESTAO))
+      .toMatchObject({ ...escolhas, reconfiguracaoAtendimentoPendente: false, pausadoNoRodizio: true });
   });
 
-  it('mantém a pendência ao editar outro dado e não permite à gestão concluí-la pelo profissional', () => {
-    const pendente = cadastro({ posGraduacaoViverMais: avaliacao, reconfiguracaoAtendimentoPendente: true,
-      publicoAlvo: [], servicosPrestados: [], servicosHabilitados: [] });
-    expect(aplicarMudancas(pendente, { minibio: 'Apresentação fictícia', reconfiguracaoAtendimentoPendente: false }, CAMPOS_DO_PROPRIO_PSICOLOGO).reconfiguracaoAtendimentoPendente).toBe(true);
-    expect(aplicarMudancas(pendente, { publicoAlvo: ['Criança'], servicosPrestados: ['Avaliação Psicológica'] }, CAMPOS_DA_GESTAO))
-      .toMatchObject({ reconfiguracaoAtendimentoPendente: true, publicoAlvo: [], servicosPrestados: [], servicosHabilitados: [] });
-  });
-
-  it('reinicia as escolhas ao alterar ou remover a segunda pós, mas não ao reenviar os mesmos cursos', () => {
-    const base = cadastro({ posGraduacaoViverMais: psicanalise, segundaPosGraduacao: avaliacao, publicoAlvo: ['Criança'] });
-    expect(aplicarMudancas(base, { segundaPosGraduacao: '' }, CAMPOS_DA_GESTAO).reconfiguracaoAtendimentoPendente).toBe(true);
-    expect(aplicarMudancas(base, { segundaPosGraduacao: 'Formação e Pós-graduação em Psicodrama' }, CAMPOS_DA_GESTAO).reconfiguracaoAtendimentoPendente).toBe(true);
+  it('mantém somente serviços já autorizados e compatíveis quando a gestão remove um curso', () => {
+    const base = cadastro({ posGraduacaoViverMais: psicanalise, segundaPosGraduacao: avaliacao,
+      servicosPrestados: ['Atendimento Psicológico', 'Avaliação Psicológica'], servicosHabilitados: ['PSICOTERAPIA', 'AVALIACAO'] });
+    expect(aplicarMudancas(base, { segundaPosGraduacao: '' }, CAMPOS_DA_GESTAO)).toMatchObject({
+      reconfiguracaoAtendimentoPendente: false, servicosPrestados: ['Atendimento Psicológico'], servicosHabilitados: ['PSICOTERAPIA'],
+    });
     expect(() => aplicarMudancas(base, { segundaPosGraduacao: psicanalise }, CAMPOS_DA_GESTAO)).toThrow(/diferente da principal/);
-    expect(aplicarMudancas(base, { posGraduacaoViverMais: psicanalise, segundaPosGraduacao: avaliacao }, CAMPOS_DA_GESTAO).publicoAlvo).toEqual(['Criança']);
+  });
+
+  it('permite à gestão retirar todos os serviços e impede que o profissional volte a habilitá-los', () => {
+    const base = cadastro({ posGraduacaoViverMais: avaliacao, servicosPrestados: ['Avaliação Psicológica'], servicosHabilitados: ['AVALIACAO'] });
+    const semServicos = aplicarMudancas(base, { servicosPrestados: [] }, CAMPOS_DA_GESTAO);
+    expect(aplicarMudancas(semServicos, { servicosPrestados: ['Avaliação Psicológica'] }, CAMPOS_DO_PROPRIO_PSICOLOGO))
+      .toMatchObject({ servicosPrestados: [], servicosHabilitados: [] });
+  });
+
+  it('mostra a homologação antiga registrada por código sem pedir confirmação', () => {
+    const antigo = cadastro({ servicosHabilitados: ['ORIENTACAO_VOCACIONAL'], reconfiguracaoAtendimentoPendente: true });
+    expect(cadastroParaPerfil(antigo)).toMatchObject({ reconfiguracaoAtendimentoPendente: false,
+      servicosPrestados: ['Orientação Vocacional e Profissional'] });
+    const revogado = aplicarMudancas(antigo, { servicosHabilitados: [] }, CAMPOS_DA_GESTAO);
+    expect(cadastroParaPerfil(revogado)).toMatchObject({ servicosPrestados: [], servicosHabilitados: [] });
   });
 
   it('acrescentar a segunda pós não interrompe os atendimentos já autorizados (1.01)', () => {
@@ -65,7 +72,7 @@ describe('estado operacional do psicólogo', () => {
     expect(aplicarMudancas(comSegunda, { segundaPosGraduacao: '' }, CAMPOS_DA_GESTAO).segundaTurmaViverMais).toBeUndefined();
   });
 
-  it('inicia a pendência ao aprovar a troca solicitada e mantém Particular/Social/Ambos', () => {
+  it('aplica imediatamente a troca solicitada e mantém Particular/Social/Ambos', () => {
     const pedido = { status: 'PENDENTE' as const, solicitadoEm: '2026-11-05T12:00:00Z',
       posGraduacaoViverMais: avaliacao, servicosPrestados: ['Avaliação Psicológica'] };
     const base = cadastro({ posGraduacaoViverMais: psicanalise, publicoAlvo: ['Casais'],
@@ -74,8 +81,8 @@ describe('estado operacional do psicólogo', () => {
     const aprovado = aplicarMudancas(base, { posGraduacaoViverMais: pedido.posGraduacaoViverMais,
       servicosPrestados: pedido.servicosPrestados, solicitacaoAlteracaoGestao: { ...pedido, status: 'APROVADO' },
     }, CAMPOS_DA_GESTAO);
-    expect(aprovado).toMatchObject({ reconfiguracaoAtendimentoPendente: true, publicoAlvo: [],
-      servicosPrestados: [], servicosHabilitados: [], atendimentoPreferencia: 'PARTICULAR', modalidadesAtendidas: ['PARTICULAR'] });
+    expect(aprovado).toMatchObject({ reconfiguracaoAtendimentoPendente: false, publicoAlvo: [],
+      servicosPrestados: ['Avaliação Psicológica'], servicosHabilitados: ['AVALIACAO'], atendimentoPreferencia: 'PARTICULAR', modalidadesAtendidas: ['PARTICULAR'] });
     const concluido = aplicarMudancas(aprovado, { publicoAlvo: ['Criança'], servicosPrestados: ['Avaliação Psicológica'] }, CAMPOS_DO_PROPRIO_PSICOLOGO);
     expect(concluido).toMatchObject({ reconfiguracaoAtendimentoPendente: false, atendimentoPreferencia: 'PARTICULAR',
       modalidadesAtendidas: ['PARTICULAR'], servicosHabilitados: ['AVALIACAO'] });

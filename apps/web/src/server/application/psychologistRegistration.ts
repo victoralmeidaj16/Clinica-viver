@@ -8,6 +8,7 @@ import { validateGender } from '@/lib/gender';
 import { limitePacientesValido, mensagemLimitePacientesInvalido } from '@/lib/psychologistCapacity';
 import {
   CATALOGO_CURSOS_PADRAO,
+  SERVICOS_PRESTADOS,
   cursoNoCatalogo,
   opcoesAtendimentoDaPos,
   type CursoPos,
@@ -53,15 +54,13 @@ export const CAMPOS_DA_GESTAO = new Set([
  * dos próprios dados profissionais; status, vitrine e capacidade continuam
  * sendo decisões da clínica.
  *
- * Serviços dependem de homologação, exceto na nova seleção obrigatória após
- * a gestão trocar a pós. `aplicarMudancas` confere essa pendência no registro.
+ * O profissional pode solicitar serviços. A homologação cabe à gestão.
  */
 export const CAMPOS_DO_PROPRIO_PSICOLOGO = new Set([
   'nomeCompleto', 'crp', 'email', 'nomeSocial', 'whatsapp', 'fotoUrl', 'minibio', 'especialidade',
   'estadoUf', 'cidade', 'logradouro', 'bairro', 'genero', 'generoOutro',
   'modalidadeAtendimento', 'atendimentoPreferencia', 'turnosDisponiveis',
   'temposAtendimento', 'publicoAlvo', 'publicoAlvoOutro',
-  'servicosPrestados',
   'especificarNecessidades', 'necessidadesAtendidas', 'necessidadesOutro',
   'solicitacaoAlteracaoGestao',
 ]);
@@ -85,6 +84,23 @@ export function derivarServicosHabilitados(servicosPrestados: readonly string[])
       ].filter(Boolean)
     )
   );
+}
+
+function codigoAtualDoServico(codigo: string): string {
+  return codigo === 'ORIENTACAO_VOCACIONAL' || codigo === 'ORIENTACAO_VOCACIONAL_PROFISSIONAL'
+    ? 'ORIENTACAO_PROFISSIONAL' : codigo;
+}
+
+function rotulosDosCodigos(codigos: readonly string[]): string[] {
+  const atuais = new Set(codigos.map(codigoAtualDoServico));
+  return SERVICOS_PRESTADOS.filter((rotulo) => derivarServicosHabilitados([rotulo]).some((codigo) => atuais.has(codigo)));
+}
+
+/** Cadastros anteriores aos rótulos do formulário guardavam somente os códigos do rodízio. */
+export function cadastroParaPerfil(cadastro: CadastroPsicologoRecord): CadastroPsicologoRecord {
+  const servicosPrestados = !cadastro.servicosPrestados?.length && cadastro.servicosHabilitados?.length
+    ? rotulosDosCodigos(cadastro.servicosHabilitados) : cadastro.servicosPrestados;
+  return { ...cadastro, servicosPrestados, reconfiguracaoAtendimentoPendente: false };
 }
 
 /** `AMBOS` é o default do formulário e o que abre o rodízio para as duas filas. */
@@ -258,36 +274,16 @@ export function aplicarMudancas(
   permitidos: ReadonlySet<string>,
   catalogo: readonly CursoPos[] = CATALOGO_CURSOS_PADRAO
 ): CadastroPsicologoRecord {
-  const gestao = permitidos.has('posGraduacaoViverMais');
-  const enviado = (campo: string) => permitidos.has(campo) && corpo[campo] !== undefined;
-  const posGraduacaoViverMais = enviado('posGraduacaoViverMais') ? texto(corpo.posGraduacaoViverMais) : existente.posGraduacaoViverMais;
-  const segundaPosGraduacao = enviado('segundaPosGraduacao') ? texto(corpo.segundaPosGraduacao) : existente.segundaPosGraduacao;
+  const pode = (campo: string) => permitidos.has(campo) && corpo[campo] !== undefined;
+  const posGraduacaoViverMais = pode('posGraduacaoViverMais') ? texto(corpo.posGraduacaoViverMais) : existente.posGraduacaoViverMais;
+  const segundaPosGraduacao = pode('segundaPosGraduacao') ? texto(corpo.segundaPosGraduacao) : existente.segundaPosGraduacao;
   const mudouAlgumaPos = posGraduacaoViverMais !== existente.posGraduacaoViverMais || segundaPosGraduacao !== existente.segundaPosGraduacao;
-  // Um vínculo novo não interrompe os atendimentos já autorizados (1.01): só
-  // trocar a principal, ou trocar/remover a segunda, pede nova seleção.
-  const somenteAcrescentouSegunda = posGraduacaoViverMais === existente.posGraduacaoViverMais
-    && !existente.segundaPosGraduacao && Boolean(segundaPosGraduacao);
-  const mudouPos = mudouAlgumaPos && !somenteAcrescentouSegunda;
   if (mudouAlgumaPos && (!posGraduacaoViverMais || !cursoNoCatalogo(posGraduacaoViverMais, catalogo)
     || (segundaPosGraduacao && !cursoNoCatalogo(segundaPosGraduacao, catalogo)))) {
     throw new CorpoInvalidoError('Selecione uma pós-graduação da lista da Viver Mais.');
   }
   if (segundaPosGraduacao && segundaPosGraduacao === posGraduacaoViverMais) {
     throw new CorpoInvalidoError('A segunda pós-graduação precisa ser diferente da principal.');
-  }
-  const reiniciarEscolhas = gestao && (mudouPos || Boolean(existente.reconfiguracaoAtendimentoPendente));
-  const pode = (campo: string) => enviado(campo)
-    && !(reiniciarEscolhas && ['servicosPrestados', 'servicosHabilitados', 'publicoAlvo', 'publicoAlvoOutro'].includes(campo))
-    && !(campo === 'servicosPrestados' && !gestao && !existente.reconfiguracaoAtendimentoPendente);
-  let reconfiguracaoAtendimentoPendente = mudouPos || Boolean(existente.reconfiguracaoAtendimentoPendente);
-  if (!gestao && reconfiguracaoAtendimentoPendente && (pode('publicoAlvo') || pode('servicosPrestados'))) {
-    if (!pode('publicoAlvo') || !pode('servicosPrestados')) {
-      throw new CorpoInvalidoError('Selecione novamente os públicos e serviços da nova pós-graduação.');
-    }
-    if (!opcoesAtendimentoDaPos(posGraduacaoViverMais, segundaPosGraduacao, catalogo)) {
-      throw new CorpoInvalidoError('A gestão precisa definir uma pós-graduação válida antes da nova seleção.');
-    }
-    reconfiguracaoAtendimentoPendente = false;
   }
   // A foto é exigida na inscrição e não pode ser retirada, mas os formulários
   // sempre reenviam o campo: quem já estava cadastrado sem foto segue editando.
@@ -317,9 +313,30 @@ export function aplicarMudancas(
   const bairro = pode('bairro') ? texto(corpo.bairro) : existente.bairro;
   const genero = pode('genero') ? String(corpo.genero) : existente.genero;
 
-  const servicosPrestados = pode('servicosPrestados')
-    ? listaDeTexto(corpo.servicosPrestados) ?? existente.servicosPrestados
-    : existente.servicosPrestados;
+  const opcoes = opcoesAtendimentoDaPos(posGraduacaoViverMais, segundaPosGraduacao, catalogo);
+  let servicosPrestados = existente.servicosPrestados;
+  let servicosHabilitados = existente.servicosHabilitados;
+  if (pode('servicosPrestados')) {
+    const selecionados = corpo.servicosPrestados;
+    if (!Array.isArray(selecionados) || selecionados.some((s) => typeof s !== 'string' || (opcoes && !opcoes.servicos.includes(s)))) {
+      throw new CorpoInvalidoError('Selecione apenas os serviços permitidos para a pós-graduação.');
+    }
+    servicosPrestados = selecionados;
+    servicosHabilitados = derivarServicosHabilitados(selecionados);
+  } else {
+    if (pode('servicosHabilitados')) {
+      const codigos = listaDeTexto(corpo.servicosHabilitados);
+      if (!codigos) throw new CorpoInvalidoError('Informe a lista de serviços habilitados.');
+      servicosHabilitados = codigos;
+      servicosPrestados = rotulosDosCodigos(codigos);
+    }
+    if (mudouAlgumaPos && opcoes) {
+      servicosPrestados = servicosPrestados?.filter((s) => opcoes.servicos.includes(s));
+      const permitidosNaPos = derivarServicosHabilitados(opcoes.servicos);
+      servicosHabilitados = (servicosHabilitados ?? derivarServicosHabilitados(servicosPrestados ?? []))
+        .filter((s) => permitidosNaPos.includes(codigoAtualDoServico(s)));
+    }
+  }
 
   const atendimentoPreferencia = pode('atendimentoPreferencia')
     ? (corpo.atendimentoPreferencia as 'PARTICULAR' | 'SOCIAL' | 'AMBOS')
@@ -327,19 +344,11 @@ export function aplicarMudancas(
 
   // Derivados nunca vêm do cliente quando a origem também veio: enviar os dois
   // permitiria declarar "atendo particular" e habilitar a fila social.
-  const servicosHabilitados = pode('servicosPrestados')
-    ? derivarServicosHabilitados(servicosPrestados ?? [])
-    : pode('servicosHabilitados')
-      ? listaDeTexto(corpo.servicosHabilitados) ?? existente.servicosHabilitados
-      : existente.servicosHabilitados;
-
   const modalidadesAtendidas = pode('atendimentoPreferencia')
     ? derivarModalidadesAtendidas(atendimentoPreferencia)
     : pode('modalidadesAtendidas')
       ? listaDeTexto(corpo.modalidadesAtendidas) ?? existente.modalidadesAtendidas
       : existente.modalidadesAtendidas;
-
-  const opcoes = opcoesAtendimentoDaPos(posGraduacaoViverMais, segundaPosGraduacao, catalogo);
 
   if (pode('solicitacaoAlteracaoGestao') && solicitacaoAlteracaoGestao?.status === 'PENDENTE' && solicitacaoAlteracaoGestao.servicosPrestados !== undefined) {
     const posPedido = solicitacaoAlteracaoGestao.posGraduacaoViverMais !== undefined
@@ -358,13 +367,6 @@ export function aplicarMudancas(
       throw new CorpoInvalidoError('Selecione apenas os serviços permitidos para a pós-graduação.');
     }
     solicitacaoAlteracaoGestao = { ...solicitacaoAlteracaoGestao, servicosPrestados: servicosPedido };
-  }
-
-  if (pode('servicosPrestados') && opcoes) {
-    const servicosEnviados = listaDeTexto(corpo.servicosPrestados);
-    if (!servicosEnviados?.length || servicosEnviados.some((s) => !opcoes.servicos.includes(s))) {
-      throw new CorpoInvalidoError('Selecione apenas os serviços permitidos para a pós-graduação.');
-    }
   }
 
   let publicoAlvo = existente.publicoAlvo;
@@ -445,12 +447,12 @@ export function aplicarMudancas(
       modalidadesAtendidas && modalidadesAtendidas.length > 0
         ? modalidadesAtendidas
         : ['SOCIAL', 'PARTICULAR'],
-    reconfiguracaoAtendimentoPendente,
-    servicosHabilitados: reconfiguracaoAtendimentoPendente ? [] : servicosHabilitados,
-    servicosPrestados: reconfiguracaoAtendimentoPendente ? [] : servicosPrestados,
+    reconfiguracaoAtendimentoPendente: false,
+    servicosHabilitados,
+    servicosPrestados,
     temposAtendimento,
-    publicoAlvo: reconfiguracaoAtendimentoPendente ? [] : publicoAlvo,
-    publicoAlvoOutro: reconfiguracaoAtendimentoPendente ? undefined : publicoAlvoOutro,
+    publicoAlvo,
+    publicoAlvoOutro,
     especificarNecessidades: pode('especificarNecessidades')
       ? Boolean(corpo.especificarNecessidades)
       : existente.especificarNecessidades,

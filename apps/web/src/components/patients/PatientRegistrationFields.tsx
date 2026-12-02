@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { GenderFields } from '@/components/forms/GenderFields';
 import { TurnoPreferenceField } from '@/components/forms/TurnoPreferenceField';
 import { NecessidadesSelector, OPCOES_AVALIACAO_PSICOLOGICA } from '@/components/forms/necessidades';
-import { audiencesForService, buscarEnderecoPorCep, PATIENT_ORIGINS, maskCep, maskCpf, maskPhone, modalitiesForService, validCpf, type PatientRegistrationForm } from './patientRegistration';
+import { audiencesForService, buscarEnderecoPorCep, escolherModalidade, modalidadeAceitaConvenio, PATIENT_ORIGINS, maskCep, maskCpf, maskPhone, modalitiesForService, validCpf, type PatientRegistrationForm } from './patientRegistration';
 import { servicesForRegistration, type HabilitacaoAtendimento } from '@/lib/patientCareOptions';
 
 interface Props {
@@ -100,7 +100,7 @@ export function PatientRegistrationFields({ form, setForm, convenios, conveniosC
   return <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2">
       <div><label className="mb-1 block font-bold text-ink">Serviço *</label><select className={field} required disabled={!habilitacao} value={form.servicoKey} onChange={(e) => handleServiceChange(e.target.value)}><option value="">Selecione</option>{servicesForRegistration(habilitacao).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
-      <div><label className="mb-1 block font-bold text-ink">Modalidade *</label><select className={field} required disabled={!form.servicoKey || !habilitacao} value={form.modalidade} onChange={(e) => update('modalidade', e.target.value)}><option value="">Selecione</option>{modalitiesForService(form.servicoKey, habilitacao).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
+      <div><label className="mb-1 block font-bold text-ink">Modalidade *</label><select className={field} required disabled={!form.servicoKey || !habilitacao} value={form.modalidade} onChange={(e) => { const modalidade = e.target.value; setForm((current) => escolherModalidade(current, modalidade)); }}><option value="">Selecione</option>{modalitiesForService(form.servicoKey, habilitacao).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
     </div>
 
     <div>
@@ -161,7 +161,8 @@ export function PatientRegistrationFields({ form, setForm, convenios, conveniosC
         <div><label className="mb-1 block font-bold text-ink">Estado (UF) *</label><input className={field} required maxLength={2} value={form.uf} onChange={(e) => update('uf', e.target.value.replace(/[^a-z]/gi, '').toUpperCase())} placeholder="SP" /></div>
       </div>
     </div>}
-    <fieldset><legend className="mb-2 font-bold text-ink">Conveniado com empresa parceira? *</legend><div className="flex gap-5">{(['SIM', 'NAO'] as const).map((value) => <label key={value} className="flex items-center gap-2"><input type="radio" name="possuiConvenioInterno" checked={form.possuiConvenio === value} onChange={() => setForm((current) => ({ ...current, possuiConvenio: value, convenioSelecionado: value === 'NAO' ? '' : current.convenioSelecionado }))} className="accent-primary" />{value === 'SIM' ? 'Sim' : 'Não'}</label>)}</div></fieldset>
+    {/* Paciente particular não tem convênio: a pergunta só aparece fora do particular, como na vitrine. */}
+    {modalidadeAceitaConvenio(form.modalidade) && <fieldset><legend className="mb-2 font-bold text-ink">Conveniado com empresa parceira? *</legend><div className="flex gap-5">{(['SIM', 'NAO'] as const).map((value) => <label key={value} className="flex items-center gap-2"><input type="radio" name="possuiConvenioInterno" checked={form.possuiConvenio === value} onChange={() => setForm((current) => ({ ...current, possuiConvenio: value, convenioSelecionado: value === 'NAO' ? '' : current.convenioSelecionado }))} className="accent-primary" />{value === 'SIM' ? 'Sim' : 'Não'}</label>)}</div></fieldset>}
     {/*
       O convênio é escolhido da lista de empresas parceiras, como na vitrine.
       O texto livre só aparece quando a lista realmente não veio: antes, o
@@ -169,7 +170,7 @@ export function PatientRegistrationFields({ form, setForm, convenios, conveniosC
       cadastrava digitava o nome da empresa à mão sem saber que havia lista —
       gerando um nome que não casa com nenhum convênio no faturamento.
     */}
-    {form.possuiConvenio === 'SIM' && <div>
+    {modalidadeAceitaConvenio(form.modalidade) && form.possuiConvenio === 'SIM' && <div>
       <label className="mb-1 block font-bold text-ink">Selecione o convênio *</label>
       {conveniosIndisponiveis ? <>
         <input className={field} required value={form.convenioSelecionado} onChange={(e) => update('convenioSelecionado', e.target.value)} placeholder="Nome da empresa" />

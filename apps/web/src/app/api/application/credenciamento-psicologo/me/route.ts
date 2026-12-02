@@ -8,6 +8,7 @@ import { getCaptureRepository } from '@/server/persistence/captureRepository';
 import { cadastroDaSessao, SemAcessoError } from '@/server/application/psychologistSelf';
 import {
   aplicarMudancas,
+  cadastroParaPerfil,
   CAMPOS_DO_PROPRIO_PSICOLOGO,
   CorpoInvalidoError,
   validarCorpo,
@@ -78,7 +79,7 @@ export async function GET() {
     }
     const cadastro = await cadastroDaSessao(session);
     return NextResponse.json(
-      { success: true, data: cadastro ?? null },
+      { success: true, data: cadastro ? cadastroParaPerfil(cadastro) : null },
       { headers: { 'Cache-Control': 'no-store' } }
     );
   } catch (error) {
@@ -94,8 +95,7 @@ export async function GET() {
  * disso é ele e a alternativa é a gestão virar cartório de recado. O nome, CRP
  * e e-mail também pertencem ao profissional e são sincronizados com sua
  * identidade de acesso. Status, vitrine, capacidade e os serviços homologados
- * seguem protegidos. Após a gestão trocar a pós, o profissional precisa
- * selecionar os serviços e públicos da nova formação para voltar à fila.
+ * seguem protegidos quando a gestão altera a formação.
  */
 export async function PATCH(request: Request) {
   try {
@@ -167,7 +167,7 @@ export async function PATCH(request: Request) {
 
     await avisarGestao(antes, atualizado, session.userId);
 
-    return NextResponse.json({ success: true, data: atualizado });
+    return NextResponse.json({ success: true, data: cadastroParaPerfil(atualizado) });
   } catch (error) {
     return tratarErro(error, 'Erro ao atualizar cadastro do psicólogo:');
   }

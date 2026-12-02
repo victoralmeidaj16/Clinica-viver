@@ -36,6 +36,18 @@ beforeEach(() => {
   connection.execute.mockResolvedValue([{ affectedRows: 1 }, []]);
 });
 describe('reserva múltipla', () => {
+  it('impede a reserva para mulher adulta com perfil que atende crianças e homens', async () => {
+    connection.query.mockImplementation(async (sql: string) => {
+      if (sql.includes('FROM clinica_cadastros_psicologos')) return [[{ publico_alvo: '["Criança","Homens"]' }], []];
+      if (sql.includes('FROM clinica_disponibilidades')) return [[window], []];
+      return [[], []];
+    });
+    await expect(bookAppointments({ ...patient, publico: 'Mulher adulta' }, [start], now))
+      .resolves.toEqual({ ok: false, motivo: 'PUBLICO_INCOMPATIVEL' });
+    expect(connection.query).toHaveBeenCalledWith(expect.stringContaining('FOR UPDATE'), ['inst', 'org', 'pro']);
+    expect(connection.rollback).toHaveBeenCalledOnce();
+    expect(connection.execute).not.toHaveBeenCalled();
+  });
   it('busca a organização somente na instituição do paciente', async () => {
     await bookAppointments(patient, [start], now);
     expect(connection.query).toHaveBeenCalledWith(expect.stringContaining('WHERE instituicao_id = ? AND ref_core = ?'), ['inst', 'org']);

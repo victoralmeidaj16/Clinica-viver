@@ -32,7 +32,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     await validarCorpo(corpo);
     const catalogo = await obterCatalogoCursos().catch(() => [...CATALOGO_CURSOS_PADRAO]);
     const usaMysql = isMysqlConfigured();
-    const atualizado = await getCaptureRepository().mutate((state) => {
+    const { atualizado, enviarConvite } = await getCaptureRepository().mutate((state) => {
       const existente = state.cadastrosPsicologos.find((psi) => psi.id === id);
       if (!existente) throw new CorpoInvalidoError('Cadastro não encontrado.', 404);
       if (usaMysql) assertDecisaoDoPedidoAtual(existente, corpo);
@@ -44,12 +44,17 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
           ...state,
           cadastrosPsicologos: state.cadastrosPsicologos.map((psi) => psi.id === id ? next : psi),
         },
-        result: next,
+        // A transição é decidida sob o lock da gravação, antes do envio pelos canais.
+        result: {
+          atualizado: next,
+          enviarConvite: usaMysql && existente.status !== 'APROVADO' && next.status === 'APROVADO'
+            && !existente.acessoCriadoEm && !existente.boasVindasEnviadaEm,
+        },
       };
     });
 
-    if (usaMysql && atualizado.status === 'APROVADO' && (!atualizado.usuarioRef || !atualizado.boasVindasEnviadaEm)) {
-      const convite = await enviarConvitePsicologo(atualizado);
+    if (enviarConvite) {
+      const convite = await enviarConvitePsicologo(atualizado, 'aprovacao');
       return NextResponse.json({
         success: true,
         data: atualizado,

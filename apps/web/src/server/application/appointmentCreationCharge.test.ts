@@ -2,11 +2,11 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { createStaffAccessContext, InMemoryAppointmentRepository, InMemoryIdentityRepository } from '@thats-life/core';
 import type { RequestContext } from './context';
 vi.mock('server-only', () => ({}));
-const mocks = vi.hoisted(() => ({ publico: vi.fn(), store: vi.fn(), guarantee: vi.fn(), contacts: vi.fn(), notify: vi.fn(), mysql: false, accessibility: vi.fn() }));
+const mocks = vi.hoisted(() => ({ publico: vi.fn(), atende: vi.fn(), store: vi.fn(), guarantee: vi.fn(), contacts: vi.fn(), notify: vi.fn(), mysql: false, perfil: vi.fn(), accessibility: vi.fn() }));
 vi.mock('@/server/persistence/mysql/patientAccessibility', () => ({ savePatientAccessibility: mocks.accessibility }));
-vi.mock('@/server/scheduling/publicoDoVinculo', () => ({ publicoDoVinculo: mocks.publico }));
+vi.mock('@/server/scheduling/publicoDoVinculo', () => ({ publicoDoVinculo: mocks.publico, profissionalAtendePublico: mocks.atende }));
 vi.mock('./store', () => ({ getApplicationStore: mocks.store, persistApplicationState: async () => {} }));
-vi.mock('@/server/scheduling/agendaRepository', () => ({ getProfessionalAgendaProfile: async () => ({ servicosHabilitados: ['PSICOTERAPIA', 'ORIENTACAO_PARENTAL'] }), getContatosDaSessao: mocks.contacts }));
+vi.mock('@/server/scheduling/agendaRepository', () => ({ getProfessionalAgendaProfile: mocks.perfil, getContatosDaSessao: mocks.contacts }));
 vi.mock('@/server/scheduling/agendaAvisos', () => ({ avisarPacienteSessaoMarcada: mocks.notify }));
 vi.mock('@/server/oci/runtime', () => ({ isMysqlConfigured: () => mocks.mysql }));
 vi.mock('@/server/payments/sessionCharge', () => ({ garantirCobrancaDaSessao: mocks.guarantee }));
@@ -22,7 +22,9 @@ let appointments: InMemoryAppointmentRepository;
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.publico.mockReset();
+  mocks.atende.mockResolvedValue(true);
   mocks.mysql = false;
+  mocks.perfil.mockResolvedValue({ servicosHabilitados: ['PSICOTERAPIA', 'ORIENTACAO_PARENTAL'] });
   appointments = new InMemoryAppointmentRepository();
   const identities = new InMemoryIdentityRepository({ professionals: [{ id: 'pro-test', organizationId: 'org-test',
     userId: 'user-test', displayName: 'Profissional fictício', councilType: 'CRP', councilRegistration: '00/00000',
@@ -30,6 +32,13 @@ beforeEach(() => {
     displayName: 'Paciente fictício', primaryProfessionalId: 'pro-test', assignedProfessionalIds: ['pro-test'], status: 'active', createdAt: now, updatedAt: now }] });
   mocks.store.mockReturnValue({ appointments, identities, preferences: [] });
 });
+it('impede novo agendamento pelo profissional quando a clínica retira todos os serviços', async () => {
+  mocks.perfil.mockResolvedValue({ servicosHabilitados: [] });
+  await expect(createAppointmentFlow(context, input, dueAt, 'PSICOTERAPIA')).rejects.toMatchObject({ status: 403 });
+  expect(await appointments.list({ organizationId: 'org-test' })).toHaveLength(0);
+  expect(mocks.guarantee).not.toHaveBeenCalled();
+});
+
 it('confirma ao paciente o agendamento manual mesmo sem preferências de lembrete', async () => {
   mocks.mysql = true;
   const contacts = { agendamentoId: 'physical-id', pacienteTelefone: '11999999999' };
@@ -99,6 +108,14 @@ it('recusa 90 minutos em psicoterapia para adulto antes de criar a sessão', asy
   await expect(createAppointmentFlow(context, { ...input, endsAt: '2099-01-10T15:30:00Z' }, dueAt, 'PSICOTERAPIA'))
     .rejects.toMatchObject({ status: 400, message: expect.stringMatching(/Adulto.*50 minutos/) });
   expect(await appointments.list({ organizationId: 'org-test' })).toHaveLength(0);
+});
+it('impede a sessão e a cobrança quando o público vinculado é incompatível', async () => {
+  mocks.publico.mockResolvedValue('Mulher adulta');
+  mocks.atende.mockResolvedValue(false);
+  await expect(createAppointmentFlow(context, input, dueAt, 'PSICOTERAPIA')).rejects.toMatchObject({ status: 400 });
+  expect(mocks.atende).toHaveBeenCalledWith('org-test', 'pro-test', 'Mulher adulta');
+  expect(await appointments.list({ organizationId: 'org-test' })).toHaveLength(0);
+  expect(mocks.guarantee).not.toHaveBeenCalled();
 });
 it('grava psicoterapia coletiva de 90 minutos e preserva o público no replay', async () => {
   mocks.publico.mockResolvedValueOnce('Grupo').mockResolvedValueOnce('Adulto');

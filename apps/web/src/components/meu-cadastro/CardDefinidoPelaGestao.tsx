@@ -5,10 +5,7 @@ import {
   Lock,
   Pencil,
   Clock3,
-  XCircle,
   Sparkles,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-react';
 import {
   ModalSolicitacaoGestao,
@@ -238,7 +235,7 @@ export function CardDefinidoPelaGestao({
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted mt-1">Nenhum serviço registrado</p>
+              <p className="text-sm text-muted mt-1">Nenhum serviço autorizado pela clínica</p>
             )}
             <p className="text-[10px] text-muted mt-1">
               Serviços clínicos ativos no rodízio de encaminhamentos da clínica

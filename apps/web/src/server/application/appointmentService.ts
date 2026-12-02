@@ -10,7 +10,7 @@ import {
 } from '@/server/payments/sessionCharge';
 import { isFutureChargeDueAt } from '@/lib/chargeDue';
 import { duracaoCompativelComPublico, publicoColetivo, publicoDaSessao } from '@/lib/publicoDuracaoSessao';
-import { publicoDoVinculo } from '@/server/scheduling/publicoDoVinculo';
+import { profissionalAtendePublico, publicoDoVinculo } from '@/server/scheduling/publicoDoVinculo';
 import { validServiceDuration } from '@/lib/manualAppointment';
 import { getContatosDaSessao, getProfessionalAgendaProfile } from '@/server/scheduling/agendaRepository';
 import { avisarPacienteSessaoMarcada } from '@/server/scheduling/agendaAvisos';
@@ -62,7 +62,7 @@ export async function createAppointmentFlow(context: RequestContext, input: Sche
   }
   const profile = await getProfessionalAgendaProfile(context.actor.organizationId, resolvedInput.professionalId);
   if (!profile) throw new ApplicationError('NOT_FOUND', 'Perfil profissional ativo não encontrado.', 404);
-  if (!isManagement && profile.servicosHabilitados.length > 0 && !profile.servicosHabilitados.includes(serviceKey.trim())) {
+  if (!isManagement && !profile.servicosHabilitados.includes(serviceKey.trim())) {
     throw new ApplicationError('FORBIDDEN', 'Este serviço não está habilitado para o perfil profissional.', 403);
   }
   const durationMinutes = (Date.parse(resolvedInput.endsAt) - Date.parse(resolvedInput.startsAt)) / 60_000;
@@ -83,7 +83,11 @@ export async function createAppointmentFlow(context: RequestContext, input: Sche
       const duracao = publicoColetivo(publico) ? '1h30' : '50 minutos';
       throw new ApplicationError('INVALID_INPUT', `Pelo público cadastrado (${publico}), este atendimento é de ${duracao}.`, 400);
     }
-    return publicoDaSessao({ serviceKey: serviceKey.trim(), duracaoMin: durationMinutes, publicoDoVinculo: publico });
+    const publicoSessao = publicoDaSessao({ serviceKey: serviceKey.trim(), duracaoMin: durationMinutes, publicoDoVinculo: publico });
+    if (!await profissionalAtendePublico(context.actor.organizationId, resolvedInput.professionalId, publicoSessao)) {
+      throw new ApplicationError('INVALID_INPUT', 'O público do paciente precisa estar entre os públicos atendidos pelo psicólogo. Confira o cadastro com a clínica.', 400);
+    }
+    return publicoSessao;
   };
   const result = await scheduleAppointmentCommand({ appointments: store.appointments, identities: store.identities, resolveAudience }, context.actor,
     { ...resolvedInput, chargeDueAt: effectiveDueAt },

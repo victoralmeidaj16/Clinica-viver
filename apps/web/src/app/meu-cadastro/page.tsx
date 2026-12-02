@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Clock3,
@@ -33,77 +33,16 @@ import { TemposAtendimentoPsicologo } from '@/components/forms/TemposAtendimento
 import { processImageUpload } from '@/lib/imageUpload';
 import { CardDefinidoPelaGestao } from '@/components/meu-cadastro/CardDefinidoPelaGestao';
 import { CardTermoAdesao } from '@/components/meu-cadastro/CardTermoAdesao';
-import { ReconfiguracaoAtendimento } from '@/components/meu-cadastro/ReconfiguracaoAtendimento';
 import { FocoDeNotificacao } from '@/components/layout/FocoDeNotificacao';
 import { FOCO_SECAO } from '@/lib/focoNotificacao';
 import { ModalTermosParceria } from '@/components/forms/ModalTermosParceria';
 import type { SolicitacaoGestaoFormValues } from '@/components/meu-cadastro/ModalSolicitacaoGestao';
 import { CardVinculosAcademicos } from '@/components/meu-cadastro/CardVinculosAcademicos';
-import type { SituacaoAcademica } from '@/lib/vinculoAcademico';
-
-interface Cadastro {
-  reconfiguracaoAtendimentoPendente?: boolean;
-  id: string;
-  nomeCompleto: string;
-  nomeSocial?: string;
-  crp: string;
-  whatsapp: string;
-  email?: string;
-  fotoUrl?: string;
-  estadoUf?: string;
-  cidade?: string;
-  logradouro?: string;
-  bairro?: string;
-  cidadeUf?: string;
-  genero?: string;
-  generoOutro?: string;
-  especialidade?: string;
-  modalidadeAtendimento?: string;
-  atendimentoPreferencia?: 'PARTICULAR' | 'SOCIAL' | 'AMBOS';
-  minibio?: string;
-  status: 'EM_ANALISE' | 'APROVADO' | 'RECUSADO';
-  turnosDisponiveis?: string[];
-  modalidadesAtendidas?: string[];
-  servicosHabilitados?: string[];
-  servicosPrestados?: string[];
-  temposAtendimento?: number[];
-  publicoAlvo?: string[];
-  publicoAlvoOutro?: string;
-  especificarNecessidades?: boolean;
-  necessidadesAtendidas?: string[];
-  necessidadesOutro?: string;
-  limitePacientesAtivos?: number;
-  pacientesAtivosCount?: number;
-  exibirNaVitrine?: boolean;
-  motivoDesativacao?: string;
-  turmaViverMais?: string;
-  posGraduacaoViverMais?: string;
-  segundaPosGraduacao?: string;
-  segundaTurmaViverMais?: string;
-  situacaoAcademica?: SituacaoAcademica;
-  avisoSaidaTurma?: { textoPsicologo: string };
-  solicitacaoAlteracaoGestao?: {
-    turmaViverMais?: string;
-    posGraduacaoViverMais?: string;
-    segundaPosGraduacao?: string;
-    segundaTurmaViverMais?: string;
-    servicosPrestados?: string[];
-    limitePacientesAtivos?: number;
-    justificativa?: string;
-    solicitadoEm: string;
-    status: 'PENDENTE' | 'APROVADO' | 'RECUSADO';
-    respondidoEm?: string;
-    motivoRecusa?: string;
-  };
-  versaoTermos?: string;
-  aceitouTermosEm?: string;
-  aceiteTermoAdesao?: { versao: string; aceitoEm: string };
-  criadoEm?: string;
-}
+import { mudancasNoRascunho, rascunhoDe, type Cadastro, type Rascunho } from '@/components/meu-cadastro/rascunho';
 
 const statusInfo = {
   EM_ANALISE: { label: 'Em análise pela gestão', description: 'A gestão recebeu seu cadastro e está conferindo as informações profissionais.', icon: Clock3, color: 'amber' },
-  APROVADO: { label: 'Aprovado e publicado', description: 'Seu perfil está disponível na vitrine e elegível para receber novos pacientes.', icon: CheckCircle2, color: 'emerald' },
+  APROVADO: { label: 'Cadastro aprovado', description: 'A clínica aprovou seu cadastro profissional.', icon: CheckCircle2, color: 'emerald' },
   RECUSADO: { label: 'Cadastro recusado', description: 'A gestão solicitou que este cadastro seja revisado antes de uma nova análise.', icon: XCircle, color: 'rose' },
 } as const;
 
@@ -113,62 +52,6 @@ const TRAVADOS: Array<[string, (c: Cadastro) => string | undefined, string]> = [
   ['Pós-graduação', (c) => c.posGraduacaoViverMais, 'Registro acadêmico'],
   ['Segunda pós-graduação', (c) => c.segundaPosGraduacao, 'Registro acadêmico'],
 ];
-
-type Rascunho = {
-  nomeCompleto: string;
-  crp: string;
-  email: string;
-  nomeSocial: string;
-  fotoUrl: string;
-  whatsapp: string;
-  estadoUf: string;
-  cidade: string;
-  logradouro: string;
-  bairro: string;
-  especialidade: string;
-  minibio: string;
-  modalidadeAtendimento: string;
-  atendimentoPreferencia: 'PARTICULAR' | 'SOCIAL' | 'AMBOS';
-  turnosDisponiveis: string[];
-  temposAtendimento: number[];
-  publicoAlvo: string[];
-  publicoAlvoOutro: string;
-  especificarNecessidades: boolean;
-  necessidadesAtendidas: string[];
-};
-
-function rascunhoDe(c: Cadastro): Rascunho {
-  const opcoesDaPos = opcoesAtendimentoDaPos(c.posGraduacaoViverMais, c.segundaPosGraduacao);
-  const temposPermitidos = opcoesDaPos?.tempos;
-  const publicosPermitidos = opcoesDaPos?.publico;
-  return {
-    nomeCompleto: c.nomeCompleto,
-    crp: c.crp,
-    email: c.email ?? '',
-    nomeSocial: c.nomeSocial ?? '',
-    fotoUrl: c.fotoUrl ?? '',
-    whatsapp: formatBrazilPhone(c.whatsapp) || c.whatsapp,
-    estadoUf: c.estadoUf ?? '',
-    cidade: c.cidade ?? '',
-    logradouro: c.logradouro ?? '',
-    bairro: c.bairro ?? '',
-    especialidade: c.especialidade ?? '',
-    minibio: c.minibio ?? '',
-    modalidadeAtendimento: c.modalidadeAtendimento ?? 'AMBOS',
-    atendimentoPreferencia: c.atendimentoPreferencia ?? 'AMBOS',
-    turnosDisponiveis: [...(c.turnosDisponiveis ?? [])],
-    temposAtendimento: (c.temposAtendimento ?? []).filter((tempo) => !temposPermitidos || temposPermitidos.includes(tempo)),
-    publicoAlvo: (c.publicoAlvo ?? []).filter((publico) => !publicosPermitidos || publicosPermitidos.includes(publico)),
-    publicoAlvoOutro: c.publicoAlvoOutro ?? '',
-    especificarNecessidades: Boolean(
-      c.especificarNecessidades || c.necessidadesAtendidas?.length || c.necessidadesOutro
-    ),
-    necessidadesAtendidas: Array.from(new Set([
-      ...(c.necessidadesAtendidas ?? []),
-      ...(c.necessidadesOutro ? ['Outros'] : []),
-    ])),
-  };
-}
 
 function alternar(lista: string[], valor: string): string[] {
   return lista.includes(valor) ? lista.filter((item) => item !== valor) : [...lista, valor];
@@ -199,35 +82,51 @@ export default function MeuCadastroPage() {
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [modalTermosAberto, setModalTermosAberto] = useState(false);
 
-  const carregar = async () => {
-    try {
-      const response = await fetch('/api/application/credenciamento-psicologo/me', { cache: 'no-store' });
-      const body = (await response.json()) as { success: boolean; data?: Cadastro | null; error?: string };
-      if (!response.ok || !body.success) throw new Error(body.error ?? 'Não foi possível carregar seu cadastro.');
-      setCadastro(body.data ?? null);
-    } catch (error) {
-      setErro(error instanceof Error ? error.message : 'Falha de conexão.');
-    } finally {
-      setCarregando(false);
-    }
-  };
+  const original = useRef<Rascunho | null>(null);
 
   useEffect(() => {
-    void Promise.resolve().then(carregar);
-  }, []);
+    if (editando) return;
+    let controller: AbortController;
+    async function carregar() {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      try {
+        const response = await fetch('/api/application/credenciamento-psicologo/me', { cache: 'no-store', signal });
+        const body = (await response.json()) as { success: boolean; data?: Cadastro | null; error?: string };
+        if (!response.ok || !body.success) throw new Error(body.error ?? 'Não foi possível carregar seu cadastro.');
+        if (!signal.aborted) {
+          setCadastro(body.data ?? null);
+          setErro(null);
+        }
+      } catch (error) {
+        if (!signal.aborted) setErro(error instanceof Error ? error.message : 'Falha de conexão.');
+      } finally {
+        if (!signal.aborted) setCarregando(false);
+      }
+    }
+    void carregar();
+    window.addEventListener('focus', carregar);
+    return () => {
+      controller.abort();
+      window.removeEventListener('focus', carregar);
+    };
+  }, [editando]);
 
   const info = useMemo(() => (cadastro ? statusInfo[cadastro.status] : null), [cadastro]);
 
   const abrirEdicao = () => {
     if (!cadastro) return;
-    setRascunho(rascunhoDe(cadastro));
+    original.current = rascunhoDe(cadastro, catalogoCursos.cursos);
+    setRascunho(original.current);
     setAviso(null);
     setEditando(true);
   };
 
   const salvar = async (evento: React.FormEvent) => {
     evento.preventDefault();
-    if (!rascunho) return;
+    if (!rascunho || !original.current) return;
+    const mudancas = mudancasNoRascunho(original.current, rascunho);
 
     if (rascunho.nomeCompleto.trim().length < 2) {
       setAviso('Informe seu nome completo.');
@@ -259,11 +158,11 @@ export default function MeuCadastroPage() {
       return;
     }
     const opcoesDaPos = opcoesAtendimentoDaPos(cadastro?.posGraduacaoViverMais, cadastro?.segundaPosGraduacao, catalogoCursos.cursos);
-    if (opcoesDaPos?.tempos.length && rascunho.temposAtendimento.length === 0) {
+    if ('temposAtendimento' in mudancas && opcoesDaPos?.tempos.length && rascunho.temposAtendimento.length === 0) {
       setAviso('Selecione ao menos um tempo de atendimento.');
       return;
     }
-    if (opcoesDaPos?.publico.length && rascunho.publicoAlvo.length === 0) {
+    if ('publicoAlvo' in mudancas && opcoesDaPos?.publico.length && rascunho.publicoAlvo.length === 0) {
       setAviso('Selecione ao menos um público que você atende.');
       return;
     }
@@ -274,7 +173,7 @@ export default function MeuCadastroPage() {
       const response = await fetch('/api/application/credenciamento-psicologo/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...rascunho, necessidadesOutro: null }),
+        body: JSON.stringify(mudancas),
       });
       const body = (await response.json()) as { success: boolean; data?: Cadastro; error?: string };
       if (!response.ok || !body.success) throw new Error(body.error ?? 'Não foi possível salvar.');
@@ -368,7 +267,7 @@ export default function MeuCadastroPage() {
           <h1 className="text-3xl font-black text-ink mt-1">Meu cadastro na Viver Mais</h1>
           <p className="text-sm text-muted mt-2">Estes são os dados que a clínica tem sobre a sua prática — e é por eles que os encaminhamentos chegam.</p>
         </div>
-        {!editando && !cadastro.reconfiguracaoAtendimentoPendente && (
+        {!editando && (
           <button onClick={abrirEdicao} className="inline-flex items-center gap-2 rounded-xl bg-psi-deep px-5 py-3 text-sm font-extrabold text-white hover:bg-psi-darkest">
             <Pencil className="w-4 h-4" /> Editar meu perfil
           </button>
@@ -393,13 +292,7 @@ export default function MeuCadastroPage() {
         <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-bold text-amber-900">{aviso}</div>
       )}
 
-      {cadastro.reconfiguracaoAtendimentoPendente && (
-        <ReconfiguracaoAtendimento key={`${cadastro.posGraduacaoViverMais}:${cadastro.segundaPosGraduacao}`}
-          posGraduacao={cadastro.posGraduacaoViverMais} segundaPosGraduacao={cadastro.segundaPosGraduacao}
-          onConcluido={async () => { setEditando(false); await carregar(); }} />
-      )}
-
-      {editando && rascunho && !cadastro.reconfiguracaoAtendimentoPendente ? (
+      {editando && rascunho ? (
         <form onSubmit={salvar} className="bg-surface rounded-3xl border border-line shadow-card p-6 space-y-6">
           <div className="flex items-center gap-3 border-b border-line pb-4">
             <Pencil className="w-5 h-5 text-psi-vibrant" />
@@ -495,7 +388,7 @@ export default function MeuCadastroPage() {
           </div>
 
           <TemposAtendimentoPsicologo posGraduacao={cadastro.posGraduacaoViverMais}
-            segundaPosGraduacao={cadastro.segundaPosGraduacao} value={rascunho.temposAtendimento}
+            segundaPosGraduacao={cadastro.segundaPosGraduacao} catalogo={catalogoCursos.cursos} value={rascunho.temposAtendimento}
             onChange={(temposAtendimento) => setRascunho({ ...rascunho, temposAtendimento })} />
 
           {/*

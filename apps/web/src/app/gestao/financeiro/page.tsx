@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { AttendancePricesPanel } from '@/components/financial/AttendancePricesPanel';
 import type { MotivoCancelamentoNfse } from '@thats-life/core';
 import { AlertTriangle, Search } from 'lucide-react';
 import { applicationRequest, commandHeaders } from '@/lib/applicationApi';
@@ -397,6 +398,7 @@ export default function FinanceiroClinicaPage() {
       )}
 
       {/* Ferramentas da Gestão: depois do extrato, que é o que a página responde primeiro. */}
+      {eAdmin && <AttendancePricesPanel />}
       {eAdmin && <PatientPackagePanel />}
       <EducationalCreditPanel admin={Boolean(eAdmin)} />
 

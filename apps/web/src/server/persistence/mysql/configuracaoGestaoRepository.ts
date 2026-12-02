@@ -74,6 +74,16 @@ export async function lerPrazoOfertaConfigurado(
   }
 }
 
+export async function lerValorConfigurado(connection: Pool | PoolConnection, organizacaoRef: string, chave: string): Promise<unknown> {
+  if (!(await configuracoesDisponiveis(connection))) return undefined;
+  const [rows] = await connection.query<RowDataPacket[]>(
+    `SELECT valor FROM clinica_configuracoes_gestao
+       WHERE instituicao_id = ? AND organizacao_ref = ? AND chave = ? LIMIT 1`,
+    [instituicaoId(), organizacaoRef, chave],
+  );
+  return json(rows[0]?.valor);
+}
+
 export async function lerConfiguracao(
   connection: Pool | PoolConnection,
   organizacaoRef: string,

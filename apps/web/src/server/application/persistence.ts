@@ -311,7 +311,7 @@ export interface CadastroPsicologoRecord {
   /** Aviso da contagem de saída no marco vigente (1.03), com os textos da Gestão. */
   avisoSaidaTurma?: AvisoSaidaTurma;
   solicitacaoAlteracaoGestao?: SolicitacaoAlteracaoGestao;
-  /** Após trocar a pós, o profissional precisa escolher públicos e serviços novamente. */
+  /** Indicador legado do antigo formulário de confirmação da troca de pós. */
   reconfiguracaoAtendimentoPendente?: boolean;
   aceitouTermos?: boolean;
   aceitouTermosEm?: string;

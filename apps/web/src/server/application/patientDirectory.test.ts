@@ -277,7 +277,7 @@ describe('cadastro manual de paciente', () => {
     expect(state.patients.size).toBe(0);
     expect(state.welcome).not.toHaveBeenCalled();
 
-    const permitido = await createPatient(context, { ...body, paraQuemE: 'Homem' });
+    const permitido = await createPatient(context, { ...body, genero: 'MASCULINO', paraQuemE: 'Homem' });
     expect(permitido.id).toBeDefined();
     expect(state.capture.triagensPacientes[0].paraQuemE).toBe('Homem');
   });

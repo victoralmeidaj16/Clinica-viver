@@ -160,6 +160,7 @@ export class MysqlAppointmentRepository implements AppointmentRepository {
       if (rescheduled) await assertRescheduledFundingQuota(connection, id, new Date(appointment.startsAt));
       if (input.events.some(event => event.type === 'appointment.cancelled')) await fixarCotaAntesDeCancelar(connection, id);
       await this.upsertAppointment(connection, id, appointment);
+      await freezeAppointmentSessionAmount(connection, id, input.expectedVersion === 0);
       if (input.expectedVersion === 0 && appointment.usePatientPackage) {
         await consumirPacote(connection, appointment.organizationId, appointment.patientId, appointment.professionalId, id);
       }
@@ -279,7 +280,6 @@ export class MysqlAppointmentRepository implements AppointmentRepository {
         appointment.chargeDueAt ? toSqlTimestamp(appointment.chargeDueAt) : null,
       ]
     );
-    await freezeAppointmentSessionAmount(connection, id);
   }
 
   private async replaceReminders(

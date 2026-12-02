@@ -14,6 +14,13 @@ describe('ManualAppointmentDialog', () => {
     expect(markup).not.toContain('Paciente de alta');
   });
 
+  it('não oferece agendamento quando a clínica retira todos os serviços', () => {
+    const markup = renderToStaticMarkup(<ManualAppointmentDialog patients={[]} servicosHabilitados={[]}
+      onClose={() => undefined} />);
+    expect(markup).toContain('Nenhum serviço autorizado');
+    expect(markup).not.toContain('<form');
+  });
+
   it('oferece Orientação Parental individual e em família com duração fixa para cada opção', () => {
     const markup = renderToStaticMarkup(<ManualAppointmentDialog patients={[]} servicosHabilitados={['ORIENTACAO_PARENTAL']}
       onClose={() => undefined} />);

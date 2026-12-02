@@ -10,6 +10,14 @@ interface PublicoAtendimentoFieldProps {
   onOutroChange: (value: string) => void;
 }
 
+const IDADES: Partial<Record<PublicoVitrine, string>> = {
+  'Mulher adulta': '18 a 59 anos',
+  'Homem adulto': '18 a 59 anos',
+  'Pessoa idosa': '60 anos ou mais',
+  'Criança': 'Até 11 anos',
+  'Adolescente': '12 a 17 anos',
+};
+
 export function PublicoAtendimentoField({
   opcoes,
   value,
@@ -19,6 +27,7 @@ export function PublicoAtendimentoField({
 }: PublicoAtendimentoFieldProps) {
   return (
     <div className="space-y-3">
+      <p className="text-xs text-muted">Selecione quem vai receber o atendimento, mesmo que você esteja preenchendo por outra pessoa.</p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {opcoes.map((opcao) => (
           <button
@@ -33,6 +42,7 @@ export function PublicoAtendimentoField({
             }`}
           >
             {opcao}
+            {IDADES[opcao] && <span className="mt-1 block text-xs font-normal">{IDADES[opcao]}</span>}
           </button>
         ))}
       </div>

@@ -218,10 +218,10 @@ export function ModalSolicitacaoGestao({
           <div>
             <label className="text-[10px] uppercase tracking-wider font-extrabold text-muted block mb-1.5 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-psi-vibrant" />
-              Serviços que presto
+              Serviços solicitados
             </label>
             <p className="text-[11px] text-muted mb-2">
-              Selecione as modalidades clínicas que você está habilitado e deseja ofertar na clínica:
+              Selecione os serviços que deseja prestar. A clínica pode aprovar ou recusar o pedido.
             </p>
             <div className="flex flex-wrap gap-2">
               {servicosDisponiveis.map((servico) => (

@@ -1,3 +1,5 @@
+import { CATALOGO_EMAIL, type FinalidadeEmailEditavel } from './catalogoEmail';
+
 /**
  * Catálogo dos avisos editáveis pela Gestão (especificação final, 12.01–12.02).
  *
@@ -12,6 +14,7 @@
  */
 
 export type FinalidadeEditavel =
+  | FinalidadeEmailEditavel
   | 'recebimento_paciente'
   | 'alocacao_psicologo'
   | 'confirmacao_triagem_paciente'
@@ -56,6 +59,12 @@ export interface AvisoDoCatalogo {
   /** Onde a ativação é controlada, quando não é neste editor. */
   ativacaoEm?: { rotulo: string; href: string };
   modeloPadrao: string;
+  email?: {
+    assuntoPadrao: string;
+    camposAssunto: readonly string[];
+    complemento?: string;
+    canalEm?: string;
+  };
 }
 
 export const ROTULO_CANAL: Record<CanalAviso, string> = {
@@ -424,6 +433,7 @@ export const CATALOGO_AVISOS: readonly AvisoDoCatalogo[] = [
       'Se precisar remarcar ou desmarcar, responda esta mensagem com antecedência.',
     ].join('\n'),
   },
+  ...CATALOGO_EMAIL,
 ];
 
 const POR_FINALIDADE = new Map(CATALOGO_AVISOS.map((aviso) => [aviso.finalidade, aviso]));
@@ -441,6 +451,7 @@ export interface ConfiguracaoDoAviso {
   versao: number;
   /** `null` volta ao texto padrão. */
   texto: string | null;
+  assunto?: string | null;
   canal: CanalAviso;
   /** Só tem efeito para complementares; essenciais ficam sempre ativos. */
   ativo: boolean;
@@ -449,7 +460,7 @@ export interface ConfiguracaoDoAviso {
 export const PREFIXO_CHAVE_MODELO = 'modelo_aviso:';
 
 export function configuracaoPadrao(aviso: AvisoDoCatalogo): ConfiguracaoDoAviso {
-  return { versao: 0, texto: null, canal: aviso.canalPadrao, ativo: aviso.essencial };
+  return { versao: 0, texto: null, ...(aviso.email ? { assunto: null } : {}), canal: aviso.canalPadrao, ativo: aviso.essencial };
 }
 
 /** Lê o que veio do banco sem confiar no formato. */
@@ -462,6 +473,7 @@ export function normalizarConfiguracao(aviso: AvisoDoCatalogo, valor: unknown): 
   return {
     versao: Number.isSafeInteger(bruto.versao) && Number(bruto.versao) > 0 ? Number(bruto.versao) : 0,
     texto: typeof bruto.texto === 'string' && bruto.texto.trim() ? bruto.texto : null,
+    ...(aviso.email ? { assunto: typeof bruto.assunto === 'string' && bruto.assunto.trim() ? bruto.assunto : null } : {}),
     canal,
     ativo: aviso.essencial ? true : bruto.ativo === true,
   };

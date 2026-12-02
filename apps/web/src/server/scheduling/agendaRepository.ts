@@ -19,6 +19,7 @@ import { getMysqlPool, isMysqlConfigured } from '@/server/oci/runtime';
 import { fromSqlTimestamp, instanteSql, instituicaoId, rowId } from '@/server/persistence/mysql/mappers';
 import { custeioDoAgendamentoSql } from '@/server/persistence/mysql/custeioSql';
 import { patientSessionPricingFromRow, resolvePatientSessionAmountCents } from '@/server/persistence/mysql/patientSessionPricing';
+import { precosConfigurados } from '@/server/application/precosAtendimento';
 import {
   disponibilidadePadraoDoCadastro,
   FUSO_CLINICA,
@@ -31,10 +32,13 @@ import {
 import { podeConfirmarRealizacao } from '@/lib/appointmentWorkflow';
 import { CLINICAL_SERVICES } from '@/lib/manualAppointment';
 import { duracaoCompativelComPublico, publicoColetivo, publicoDaSessao } from '@/lib/publicoDuracaoSessao';
+import { normalizarPublicoAlvo } from '@thats-life/core/src/viverMaisAudience';
+import { profissionalAtendePublico, publicoDoVinculo } from './publicoDoVinculo';
 import { registrarCobrancaContratual } from '@/server/payments/companySessionCharge';
 import { diferencasDoAgendamento, type MudancaAgendamento } from '@/lib/alteracoesAgendamento';
 import { registrarAlteracaoAgendamento, tabelaDeAlteracoesAusente } from '@/server/persistence/mysql/agendamentoAlteracoesRepository';
 import type { AutorDaSessao } from '@/server/application/autorGestao';
+import { reconciliarCreditoEmpresarial } from './creditoCorrecaoAdministrativa';
 import type { RescheduleRequestSummary } from './rescheduleRequestRepository';
 
 /**
@@ -932,6 +936,21 @@ export interface UpdateAppointmentOptions {
   permitirHorarioPassado?: boolean;
 }
 
+const reais = (centavos: number) => `R$ ${(centavos / 100).toFixed(2).replace('.', ',')}`;
+
+/** Texto do ajuste de crédito: o que a Gestão corrigiu na sessão realizada. */
+function justificativaDaCorrecao(agendamento: RowDataPacket, input: UpdateAppointmentInput): string {
+  const partes: string[] = [];
+  const pagador = (empresa: boolean) => (empresa ? 'Empresa (convênio)' : 'Paciente');
+  if (input.custeadoPelaEmpresa !== undefined && Boolean(agendamento.custeado_pela_empresa) !== input.custeadoPelaEmpresa) {
+    partes.push(`responsável pelo pagamento ${pagador(Boolean(agendamento.custeado_pela_empresa))} → ${pagador(input.custeadoPelaEmpresa)}`);
+  }
+  if (input.valorCentavos !== undefined && agendamento.valor_centavos != null && Number(agendamento.valor_centavos) !== input.valorCentavos) {
+    partes.push(`valor da sessão ${reais(Number(agendamento.valor_centavos))} → ${reais(input.valorCentavos)}`);
+  }
+  return `Correção administrativa da sessão${partes.length ? `: ${partes.join('; ')}` : ''}. O crédito de convênio acompanha a cobrança da empresa.`;
+}
+
 export async function updateAppointmentDetails(
   organizationId: string,
   professionalId: string,
@@ -1266,6 +1285,15 @@ export async function updateAppointmentDetails(
           confirmadaEm: agendamento.realizado_em ? new Date(fromSqlTimestamp(agendamento.realizado_em)!) : agora,
         }, input.valorCentavos);
       }
+      if (input.custeadoPelaEmpresa !== undefined || input.valorCentavos !== undefined) {
+        await reconciliarCreditoEmpresarial(connection, {
+          organizationId,
+          sessaoRefs: [String(agendamento.sessao_clinica_ref), String(agendamento.ref_core)],
+          correcaoRef: `correcao-gestao:${String(agendamento.id)}:${Number(agendamento.versao) + 1}`,
+          autorRef: opcoes.registrarAlteracaoGestao?.usuarioRef,
+          justificativa: justificativaDaCorrecao(agendamento, input),
+        });
+      }
     }
 
     if (
@@ -1538,6 +1566,11 @@ export async function identifyPatient(
     ? row.modalidade_triagem.trim()
     : undefined;
 
+  const serviceKey = resolverServicoDaTriagem({
+    servicoKey: row.servico_key_triagem,
+    servico: row.servico_triagem,
+    modalidade: row.modalidade_triagem,
+  });
   return {
     acessibilidade: readPatientAccessibility(row.acessibilidade),
     patientRef: String(row.paciente_ref),
@@ -1547,12 +1580,9 @@ export async function identifyPatient(
     professionalId: String(row.profissional_ref),
     professionalRowId: String(row.profissional_id),
     professionalName: String(row.profissional_nome),
-    serviceKey: resolverServicoDaTriagem({
-      servicoKey: row.servico_key_triagem,
-      servico: row.servico_triagem,
-      modalidade: row.modalidade_triagem,
-    }),
-    publico,
+    serviceKey,
+    publico: normalizarPublicoAlvo(publico ?? '') === 'individual'
+      ? await publicoDoVinculo(String(row.organizacao_ref), String(row.paciente_ref)) : publico,
     triageMode,
     sessionAmountCents: resolvePatientSessionAmountCents({
       pricing: patientSessionPricingFromRow({
@@ -1562,6 +1592,9 @@ export async function identifyPatient(
       triageMode: row.modalidade_triagem,
       socialAmountCents: row.valor_social_centavos,
       standardAmountCents: row.valor_sessao_centavos,
+      serviceKey,
+      publico: triageMode?.startsWith('FAMILIA_') ? 'Família' : publico,
+      attendancePrices: serviceKey ? await precosConfigurados(String(row.organizacao_ref)) : undefined,
     }),
   };
 }
@@ -1639,13 +1672,19 @@ export async function listAvailableSlots(
   return gerarSlots(janelasCompativeisComPaciente(grade, paciente), ocupados, de, ate, agora);
 }
 
+export function publicoParaReserva(paciente: PacienteIdentificado): string | undefined {
+  if (paciente.serviceKey === 'PSICOTERAPIA_CASAL') return 'Casal';
+  if (paciente.triageMode?.startsWith('FAMILIA_')) return 'Família';
+  return paciente.publico;
+}
+
 export type ResultadoAgendamento =
   | { ok: true; agendamentoId: string; inicio: string; fim: string; modalidade: string; linkPagamento?: string; aguardandoConvenio?: boolean }
-  | { ok: false; motivo: 'INDISPONIVEL' | 'DUPLICADO' };
+  | { ok: false; motivo: 'INDISPONIVEL' | 'DUPLICADO' | 'PUBLICO_INCOMPATIVEL' };
 
 export type ResultadoAgendamentos =
   | { ok: true; agendamentos: Array<Extract<ResultadoAgendamento, { ok: true }>> }
-  | { ok: false; motivo: 'INDISPONIVEL' | 'DUPLICADO' };
+  | Extract<ResultadoAgendamento, { ok: false }>;
 
 /**
  * Marca a sessão no horário escolhido.
@@ -1693,6 +1732,11 @@ export async function bookAppointments(
       'SELECT id FROM clinica_profissionais WHERE instituicao_id = ? AND id = ? FOR UPDATE',
       [instituicaoId(), paciente.professionalRowId]
     );
+
+    if (!await profissionalAtendePublico(paciente.organizationId, paciente.professionalId, publicoParaReserva(paciente), connection)) {
+      await connection.rollback();
+      return { ok: false, motivo: 'PUBLICO_INCOMPATIVEL' };
+    }
 
     const currentSlots = gerarSlots(
       janelasCompativeisComPaciente(

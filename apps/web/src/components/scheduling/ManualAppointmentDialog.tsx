@@ -51,7 +51,7 @@ type DurationPreset = 50 | 90 | 'manual';
 
 export function ManualAppointmentDialog({
   patients,
-  servicosHabilitados = [],
+  servicosHabilitados,
   initialPatientId,
   adminMode = false,
   onClose,
@@ -73,16 +73,14 @@ export function ManualAppointmentDialog({
     [eligible, patientId]
   );
   const servicosDisponiveis = useMemo(
-    () => servicosHabilitados.length === 0
+    () => !servicosHabilitados || (adminMode && !servicosHabilitados.length)
       ? CLINICAL_SERVICES
       : CLINICAL_SERVICES.filter((servico) => servicosHabilitados.includes(servico.key)),
-    [servicosHabilitados]
+    [adminMode, servicosHabilitados]
   );
-  const [serviceKey, setServiceKey] = useState<string>(() =>
-    servicosHabilitados.length > 0 && !servicosHabilitados.includes('PSICOTERAPIA')
-      ? servicosHabilitados[0]
-      : 'PSICOTERAPIA'
-  );
+  const [escolha, setServiceKey] = useState('');
+  const selectedService = servicosDisponiveis.find((s) => s.key === escolha) ?? servicosDisponiveis[0];
+  const serviceKey = selectedService?.key ?? '';
   const [durationPreset, setDurationPreset] = useState<DurationPreset>(50);
   const [customHours, setCustomHours] = useState('');
   const [customMinutes, setCustomMinutes] = useState('');
@@ -97,12 +95,11 @@ export function ManualAppointmentDialog({
   const [usarPacote, setUsarPacote] = useState(false);
   const custeio = selectedPatient?.custeioAoAgendar;
 
-  const selectedService = CLINICAL_SERVICES.find((s) => s.key === serviceKey) ?? CLINICAL_SERVICES[0];
-  const variableDuration = Boolean(selectedService.variableDuration);
+  const variableDuration = Boolean(selectedService?.variableDuration);
   const manualDuration = variableDuration && durationPreset === 'manual';
-  let durationMinutes = selectedService.durationMinutes;
+  let durationMinutes = selectedService?.durationMinutes ?? 0;
   if (manualDuration) durationMinutes = variableDurationMinutes(customHours, customMinutes);
-  else if ((variableDuration || selectedService.durationOptions) && durationPreset !== 'manual') durationMinutes = durationPreset;
+  else if ((variableDuration || selectedService?.durationOptions) && durationPreset !== 'manual') durationMinutes = durationPreset;
   const validDuration = validServiceDuration(serviceKey, durationMinutes);
   const recurrenceDates = useMemo(() => frequency === 'custom' ? customDates : monthlyRecurrenceDates(date, frequency), [date, frequency, customDates]);
 
@@ -111,6 +108,15 @@ export function ManualAppointmentDialog({
     acessibilidade: accessibilityByPatient[patientId],
     durationMinutes, validDuration, chargeDueDate, chargeDueTime, companyFunded: custeio === 'empresa', mode, serviceKey, onScheduled,
   });
+
+  if (!selectedService) return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/60 p-4" role="dialog" aria-label="Agendamento">
+      <div className="rounded-2xl bg-surface p-6">
+        <p>Nenhum serviço autorizado pela clínica para agendamento.</p>
+        <button type="button" className="mt-4 font-bold text-psi-deep" onClick={onClose}>Fechar</button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/70 p-0 backdrop-blur-sm sm:items-center sm:p-4">

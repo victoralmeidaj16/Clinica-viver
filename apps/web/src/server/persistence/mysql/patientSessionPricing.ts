@@ -4,6 +4,8 @@ import type { PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/prom
 import { ApplicationError } from '@/server/application/http';
 import { getMysqlPool } from '@/server/oci/runtime';
 import { instituicaoId } from './mappers';
+import { resolveAttendancePricing, type AttendancePrices } from '@/lib/attendancePricing';
+import { precosConfigurados } from '@/server/application/precosAtendimento';
 
 export const patientSessionPricingCategories = ['acessivel', 'particular', 'personalizado'] as const;
 export type PatientSessionPricingCategory = (typeof patientSessionPricingCategories)[number];
@@ -18,19 +20,21 @@ export function resolvePatientSessionAmountCents(input: {
   triageMode?: unknown;
   socialAmountCents: unknown;
   standardAmountCents: unknown;
+  serviceKey?: string;
+  publico?: string;
+  attendancePrices?: AttendancePrices;
 }): number {
   const social = Number(input.socialAmountCents);
   const standard = Number(input.standardAmountCents);
-  const fallback = String(input.triageMode ?? '').toLocaleUpperCase('pt-BR').includes('SOCIAL')
-    ? social
-    : standard;
-  const resolved = input.pricing.category === 'personalizado' && input.pricing.customAmountCents
-    ? input.pricing.customAmountCents
-    : input.pricing.category === 'acessivel'
-      ? social
-      : input.pricing.category === 'particular'
-        ? standard
-        : fallback;
+  const modo = String(input.triageMode ?? '').toUpperCase();
+  const faixa = input.pricing.category === 'acessivel' || (input.pricing.category !== 'particular' && modo.includes('SOCIAL'))
+    ? 'SOCIAL' : 'PARTICULAR';
+  const familia = input.serviceKey === 'ORIENTACAO_PARENTAL'
+    && (input.publico ? input.publico === 'Família' : modo.startsWith('FAMILIA_'));
+  if (input.pricing.category === 'personalizado' && input.pricing.customAmountCents) return input.pricing.customAmountCents;
+  const resolved = input.serviceKey && input.attendancePrices
+    ? resolveAttendancePricing(input.serviceKey, familia ? 'FAMILIA_' + faixa : faixa, input.attendancePrices).amountCents
+    : faixa === 'SOCIAL' ? social : standard;
   if (!Number.isSafeInteger(resolved) || resolved <= 0) {
     throw new Error('O valor da sessão não está configurado para este atendimento.');
   }
@@ -67,9 +71,10 @@ export function patientSessionPricingFromRow(row: { categoria_valor_sessao?: unk
       : { category: null, customAmountCents: null };
 }
 
-export async function freezeAppointmentSessionAmount(connection: PoolConnection, appointmentId: string): Promise<void> {
+export async function freezeAppointmentSessionAmount(connection: PoolConnection, appointmentId: string, novaSessao: boolean): Promise<void> {
   const [rows] = await connection.query<RowDataPacket[]>(
     `SELECT pa.categoria_valor_sessao, pa.valor_sessao_personalizado_centavos,
+            o.ref_core AS organizacao_ref, a.servico_key, a.publico_atendimento,
             p.valor_social_centavos, p.valor_sessao_centavos,
             (SELECT t.modalidade FROM clinica_triagens_pacientes t
               WHERE t.instituicao_id = a.instituicao_id AND t.organizacao_ref = o.ref_core
@@ -83,12 +88,16 @@ export async function freezeAppointmentSessionAmount(connection: PoolConnection,
   );
   const row = rows[0];
   if (!row) return;
+  const attendancePrices = novaSessao && row.servico_key ? await precosConfigurados(String(row.organizacao_ref), connection) : undefined;
   let amount: number;
   try {
     amount = resolvePatientSessionAmountCents({
       pricing: patientSessionPricingFromRow({ categoria_valor_sessao: row.categoria_valor_sessao,
         valor_sessao_personalizado_centavos: row.valor_sessao_personalizado_centavos }), triageMode: row.modalidade_triagem,
       socialAmountCents: row.valor_social_centavos, standardAmountCents: row.valor_sessao_centavos,
+      serviceKey: row.servico_key ?? undefined,
+      publico: row.publico_atendimento ?? undefined,
+      attendancePrices,
     });
   } catch {
     // Sem preço configurado, a agenda continua válida e a cobrança sinaliza a pendência.

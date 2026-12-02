@@ -497,10 +497,11 @@ describe('Domínio Clínica Viver Mais Psicologia (Core Engine & Regras Giuliana
     });
 
     it('filtra por duração de 50 ou 90 minutos conforme serviço/público e isenta Avaliação', () => {
-      const so50 = base({ id: 'psi-50', temposAtendimento: [50] });
-      const so90 = base({ id: 'psi-90', temposAtendimento: [90] });
-      const com90 = base({ id: 'psi-50-90', temposAtendimento: [50, 90] });
-      const avaliacaoSemTempo = base({ id: 'psi-av', servicosHabilitados: ['AVALIACAO'], temposAtendimento: [] });
+      const publicoAlvo = ['Família', 'Homens', 'Adolescente'];
+      const so50 = base({ id: 'psi-50', temposAtendimento: [50], publicoAlvo });
+      const so90 = base({ id: 'psi-90', temposAtendimento: [90], publicoAlvo });
+      const com90 = base({ id: 'psi-50-90', temposAtendimento: [50, 90], publicoAlvo });
+      const avaliacaoSemTempo = base({ id: 'psi-av', servicosHabilitados: ['AVALIACAO'], temposAtendimento: [], publicoAlvo });
 
       expect(
         selecionarPsicologoRoundRobin([so50, com90], 'TARDE', 'PARTICULAR', {
@@ -511,7 +512,7 @@ describe('Domínio Clínica Viver Mais Psicologia (Core Engine & Regras Giuliana
       expect(
         selecionarPsicologoRoundRobin([so90, so50], 'TARDE', 'PARTICULAR', {
           servicoDesejado: 'PSICOTERAPIA',
-          paraQuemE: 'Adulto',
+          paraQuemE: 'Homem adulto',
           duracaoDesejadaMinutos: 50,
         })?.id
       ).toBe('psi-50');

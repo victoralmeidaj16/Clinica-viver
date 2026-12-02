@@ -7,21 +7,24 @@ vi.mock('@/server/persistence/mysql/mappers', () => ({ instituicaoId: () => 'ins
 import { reconcileInterPix, reconcileAsaasPayment } from './paymentLinkRepository';
 
 type Payment = { ref_core: string; cobranca_ref: string; valor_centavos: number; recebido_em: string; status: 'confirmed' | 'cancelled' };
+type Fee = { ref_core: string; pagamento_ref: string; tipo: string; valor_centavos: number; incorrida_em: string };
 let payments: Map<string, Payment>;
+let fees: Map<string, Fee>;
 let events: Set<string>;
 let charges: Array<{ organizacao_ref: string; ref_core: string; valor_centavos: number; desconto_centavos: number }>;
 let statuses: Map<string, string>;
 let checkoutStatus: string;
 const when = '2026-10-28T12:00:00Z';
 const pix = (id: string, amountCents: number, eventId = id) => reconcileInterPix({ eventId, txid: 'tx-test', endToEndId: id, amountCents, receivedAt: when });
-const card = (eventId: string, amountCents: number, receivedAt = when) => reconcileAsaasPayment({ eventId, paymentId: 'pay-test', amountCents,
-  receivedAt, eventType: 'PAYMENT_RECEIVED', billingType: 'CREDIT_CARD' });
+const card = (eventId: string, amountCents: number, receivedAt = when, netCents?: number) => reconcileAsaasPayment({ eventId, paymentId: 'pay-test', amountCents,
+  receivedAt, eventType: 'PAYMENT_RECEIVED', billingType: 'CREDIT_CARD', ...(netCents === undefined ? {} : { netCents }) });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  payments = new Map(); events = new Set(); statuses = new Map(); checkoutStatus = 'pending';
+  payments = new Map(); fees = new Map(); events = new Set(); statuses = new Map(); checkoutStatus = 'pending';
   charges = [{ organizacao_ref: 'org-test', ref_core: 'charge-a', valor_centavos: 10000, desconto_centavos: 0 }];
   db.query.mockImplementation(async (sql: string, params: unknown[]) => {
+    if (sql.includes('FROM financeiro_taxas')) return [[{ total: [...fees.values()].reduce((soma, taxa) => soma + taxa.valor_centavos, 0) }], []];
     if (sql.includes('SELECT DISTINCT c.organizacao_ref')) return [charges, []];
     if (sql.includes('SELECT id FROM financeiro_webhooks')) return [events.has(String(params[1])) ? [{ id: params[1] }] : [], []];
     if (sql.includes('FROM financeiro_pagamentos')) return [[...payments.values()], []];
@@ -32,6 +35,10 @@ beforeEach(() => {
     if (sql.includes('INSERT INTO financeiro_pagamentos')) payments.set(String(params[3]), {
       ref_core: String(params[3]), cobranca_ref: String(params[4]),
       recebido_em: String(params[5]), valor_centavos: Number(params[6]), status: 'confirmed',
+    });
+    if (sql.includes('INSERT INTO financeiro_taxas')) fees.set(String(params[3]), {
+      ref_core: String(params[3]), pagamento_ref: String(params[4]), tipo: 'provider',
+      valor_centavos: Number(params[5]), incorrida_em: String(params[6]),
     });
     if (sql.includes('UPDATE financeiro_cobrancas SET status')) statuses.set(String(params.at(-1)), String(params[0]));
     if (sql.includes('UPDATE financeiro_checkouts_asaas SET status')) checkoutStatus = String(params[0]);
@@ -123,5 +130,39 @@ describe('liquidações sucessivas', () => {
       valor_centavos: 10000, status: 'confirmed',
     });
     expect(statuses.get('charge-a')).toBe('paid');
+  });
+});
+
+describe('taxa do provedor absorvida pela clínica (§ 9.04)', () => {
+  it('registra a taxa do cartão à parte, sem reduzir o valor bruto recebido', async () => {
+    charges[0].valor_centavos = 13000;
+    await card('ev-cartao', 13000, when, 12551);
+    expect(payments.get('asaas-pay-test-charge-a')?.valor_centavos).toBe(13000);
+    expect([...fees.values()]).toEqual([{
+      ref_core: 'taxa-asaas-pay-test-charge-a', pagamento_ref: 'asaas-pay-test-charge-a',
+      tipo: 'provider', valor_centavos: 449, incorrida_em: when,
+    }]);
+  });
+  it('registra apenas o incremento quando o Asaas informa a taxa acumulada', async () => {
+    await card('ev-1', 4000, '2026-10-20T15:00:00Z', 3900);
+    await card('ev-2', 10000, '2026-11-05T15:00:00Z', 9700);
+    expect([...fees.values()].map((taxa) => [taxa.pagamento_ref, taxa.valor_centavos])).toEqual([
+      ['asaas-pay-test-charge-a', 100],
+      ['asaas-pay-test-charge-a:2', 200],
+    ]);
+  });
+  it('rateia a taxa entre as sessões pagas no mesmo checkout sem perder centavo', async () => {
+    charges.push({ ...charges[0], ref_core: 'charge-b' });
+    await card('ev-lote', 20000, when, 19001);
+    expect([...fees.values()].map((taxa) => [taxa.pagamento_ref, taxa.valor_centavos])).toEqual([
+      ['asaas-pay-test-charge-a', 499],
+      ['asaas-pay-test-charge-b', 500],
+    ]);
+  });
+  it('não grava taxa sem valor líquido informado ou com líquido incoerente', async () => {
+    await card('ev-sem-liquido', 5000);
+    await card('ev-liquido-maior', 8000, when, 9000);
+    expect(fees.size).toBe(0);
+    expect([...payments.values()].map((p) => p.valor_centavos)).toEqual([5000, 3000]);
   });
 });

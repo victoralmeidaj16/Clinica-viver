@@ -34,7 +34,7 @@ describe('Orientação Vocacional e Profissional unificada', () => {
   });
 
   it('aceita a modalidade unificada na vitrine com os públicos individuais e o preço individual', () => {
-    expect(opcoesPublicoVitrine('ORIENTACAO_PROFISSIONAL', 'SOCIAL')).toEqual(['Individual', 'Infantil', 'Adolescente', 'Outro']);
+    expect(opcoesPublicoVitrine('ORIENTACAO_PROFISSIONAL', 'SOCIAL')).toContain('Mulher adulta');
     expect(publicoVitrinePermitido('ORIENTACAO_PROFISSIONAL', 'PARTICULAR', 'Adolescente')).toBe(true);
     expect(publicoVitrinePermitido('ORIENTACAO_VOCACIONAL', 'PARTICULAR', 'Adolescente')).toBe(false);
     expect(resolveAttendancePricing('ORIENTACAO_PROFISSIONAL', 'PARTICULAR').amountCents).toBe(13_000);

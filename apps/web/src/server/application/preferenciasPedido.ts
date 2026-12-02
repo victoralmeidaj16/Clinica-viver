@@ -1,4 +1,6 @@
 import { modalitiesForService } from '@/lib/patientCareOptions';
+import { publicoVitrinePermitido } from '@/lib/vitrinePublico';
+import { erroDadosDoPublico } from '@/lib/publicoPaciente';
 import {
   CAMPOS_PREFERENCIA_EDITAVEIS,
   diferencasPreferencias,
@@ -38,6 +40,14 @@ export function alterarPreferenciasDoPedido(
     if (permitidas.length && !permitidas.includes(String(valores.modalidade))) {
       return { situacao: 'invalido', snapshot, erro: 'Esta faixa de valor não existe para o serviço do pedido.' };
     }
+  }
+  if ('paraQuemE' in valores) {
+    const paraQuemE = String(valores.paraQuemE ?? '');
+    if (!publicoVitrinePermitido(lead.servicoKey, String(valores.modalidade ?? lead.modalidade ?? ''), paraQuemE)) {
+      return { situacao: 'invalido', snapshot, erro: 'Selecione um público válido para o serviço do pedido.' };
+    }
+    const erro = erroDadosDoPublico({ ...lead, paraQuemE }, agora);
+    if (erro) return { situacao: 'invalido', snapshot, erro };
   }
 
   const proximo = { ...lead } as Record<string, unknown>;

@@ -117,6 +117,19 @@ export function areaRelatorio(id: string): AreaRelatorio | undefined {
 
 export type LinhaRelatorio = Record<string, string | number | null>;
 
+/**
+ * Totais das colunas em reais. Linhas canceladas continuam listadas, mas não
+ * somam: cobrança ou sessão cancelada não é valor faturado nem a receber.
+ */
+export function totaisDoRelatorio(colunas: readonly ColunaRelatorio[], linhas: readonly LinhaRelatorio[]) {
+  const validas = linhas.filter((linha) => linha.situacao !== 'Cancelada');
+  const somas = new Map<string, number>();
+  for (const coluna of colunas.filter((c) => c.tipo === 'moeda')) {
+    somas.set(coluna.chave, validas.reduce((n, linha) => n + (typeof linha[coluna.chave] === 'number' ? Number(linha[coluna.chave]) : 0), 0));
+  }
+  return { somas, canceladasExcluidas: linhas.length - validas.length };
+}
+
 export interface FiltrosAplicados {
   desde?: string;
   ate?: string;

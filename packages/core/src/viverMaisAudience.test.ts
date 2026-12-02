@@ -7,7 +7,10 @@ import {
 
 describe('compatibilidade de públicos da Viver Mais', () => {
   it('traduz os rótulos públicos da vitrine para o cadastro profissional', () => {
-    expect(publicosCompativeisComSolicitacao('Individual')).toEqual(['homem', 'mulher', 'idoso']);
+    expect(publicosCompativeisComSolicitacao('Individual')).toEqual([]);
+    expect(publicosCompativeisComSolicitacao('Mulher adulta')).toEqual(['mulher']);
+    expect(publicosCompativeisComSolicitacao('Homem adulto')).toEqual(['homem']);
+    expect(publicosCompativeisComSolicitacao('Pessoa idosa')).toEqual(['idoso']);
     expect(publicosCompativeisComSolicitacao('Infantil')).toEqual(['crianca']);
     expect(publicosCompativeisComSolicitacao('Casal')).toEqual(['casal']);
     expect(publicosCompativeisComSolicitacao('Outro: gestante')).toEqual(['outro']);
@@ -22,18 +25,22 @@ describe('compatibilidade de públicos da Viver Mais', () => {
   });
 
   it('aceita somente públicos profissionais compatíveis com a solicitação', () => {
-    expect(publicoAlvoCompativel(['Homens'], 'Individual')).toBe(true);
-    expect(publicoAlvoCompativel(['Mulheres'], 'Individual')).toBe(true);
-    expect(publicoAlvoCompativel(['Idoso'], 'Individual')).toBe(true);
+    expect(publicoAlvoCompativel(['Criança', 'Homens'], 'Mulher adulta')).toBe(false);
+    expect(publicoAlvoCompativel(['Criança', 'Homens'], 'Homem adulto')).toBe(true);
+    expect(publicoAlvoCompativel(['Criança', 'Homens'], 'Criança')).toBe(true);
+    expect(publicoAlvoCompativel(['Mulheres'], 'Homem adulto')).toBe(false);
+    expect(publicoAlvoCompativel(['Mulheres'], 'Mulher adulta')).toBe(true);
+    expect(publicoAlvoCompativel(['Idoso'], 'Pessoa idosa')).toBe(true);
+    expect(publicoAlvoCompativel(['Criança', 'Homens'], 'Individual')).toBe(false);
     expect(publicoAlvoCompativel(['Criança'], 'Infantil')).toBe(true);
     expect(publicoAlvoCompativel(['Casais'], 'Individual')).toBe(false);
     expect(publicoAlvoCompativel(['Família'], 'Individual')).toBe(false);
     expect(publicoAlvoCompativel(['Adolescente'], 'Individual')).toBe(false);
   });
 
-  it('preserva perfis legados e solicitações sem público', () => {
-    expect(publicoAlvoCompativel(undefined, 'Individual')).toBe(true);
-    expect(publicoAlvoCompativel([], 'Infantil')).toBe(true);
+  it('exige público declarado pelo profissional quando o pedido indica quem será atendido', () => {
+    expect(publicoAlvoCompativel(undefined, 'Mulher adulta')).toBe(false);
+    expect(publicoAlvoCompativel([], 'Infantil')).toBe(false);
     expect(publicoAlvoCompativel(['Casais'], undefined)).toBe(true);
     expect(publicoAlvoCompativel(['Casais'], '')).toBe(true);
   });

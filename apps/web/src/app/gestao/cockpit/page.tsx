@@ -279,13 +279,13 @@ export default function GestaoCockpitPage() {
         body: JSON.stringify(mudancas),
       });
       const corpo = await resposta.json();
-      if (!resposta.ok || !corpo.success) {
-        setErroCarga(corpo.error ?? 'Não foi possível salvar a alteração.');
-        return;
-      }
+      if (!resposta.ok || !corpo.success) throw new Error(corpo.error ?? 'Não foi possível salvar a alteração.');
       await recarregar();
-    } catch {
-      setErroCarga('Falha de conexão ao salvar a alteração.');
+      return null;
+    } catch (erro) {
+      const mensagem = erro instanceof Error ? erro.message : 'Falha de conexão ao salvar a alteração.';
+      setErroCarga(mensagem);
+      return mensagem;
     } finally {
       setCadastrosEmAtualizacao((fila) => fila.filter((item) => item !== id));
     }
@@ -485,7 +485,6 @@ export default function GestaoCockpitPage() {
               // Cadastro feito pela gestão não passa pela análise: aprova na hora.
               await handleAprovarPsicologo(cadastro.id);
               setNovoPsiModal(false);
-              await recarregar();
             }}
           />
         </div>
@@ -923,6 +922,7 @@ export default function GestaoCockpitPage() {
                           <>
                           <button
                             type="button"
+                            disabled={cadastrosEmAtualizacao.includes(psi.id)}
                             onClick={() => handleAprovarPsicologo(psi.id)}
                             className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] px-3.5 py-1.5 rounded-xl transition-all shadow-sm flex items-center gap-1"
                           >
@@ -931,6 +931,7 @@ export default function GestaoCockpitPage() {
                           </button>
                           <button
                             type="button"
+                            disabled={cadastrosEmAtualizacao.includes(psi.id)}
                             onClick={() => handleRecusarPsicologo(psi.id)}
                             className="bg-slate-100 hover:bg-rose-100 text-slate-700 hover:text-rose-800 border border-slate-200 font-bold text-[11px] px-3 py-1.5 rounded-xl transition-all"
                           >
@@ -1031,9 +1032,9 @@ export default function GestaoCockpitPage() {
         <ModalEdicao
           psicologo={cadastroAberto as PsicologoItem}
           onSalvar={async (mudancas) => {
-            const alvo = cadastroAberto;
+            const erro = await atualizarCadastro(cadastroAberto.id, mudancas);
+            if (erro) throw new Error(erro);
             setCadastroAberto(null);
-            await atualizarCadastro(alvo.id, mudancas);
           }}
           onCancelar={() => setCadastroAberto(null)}
         />

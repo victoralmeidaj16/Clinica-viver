@@ -158,11 +158,6 @@ export function ModalEdicao({
       setAviso('Selecione ao menos um tempo de atendimento permitido para a pós-graduação.');
       return;
     }
-    if (opcoesDaPos && servicosSelecionados.length === 0) {
-      setAbaAtiva('criterios');
-      setAviso('Selecione ao menos um serviço prestado permitido para a pós-graduação.');
-      return;
-    }
     if (opcoesDaPos && publicosSelecionados.length === 0) {
       setAbaAtiva('criterios');
       setAviso('Selecione ao menos um público permitido para a pós-graduação.');
@@ -192,8 +187,8 @@ export function ModalEdicao({
         // Endereço
         estadoUf: estadoUf.trim().toUpperCase(),
         cidade: cidade.trim(),
-        logradouro: logradouro.trim(),
-        bairro: bairro.trim(),
+        ...(logradouro !== (psicologo.logradouro ?? '') || bairro !== (psicologo.bairro ?? '')
+          ? { logradouro: logradouro.trim(), bairro: bairro.trim() } : {}),
 
         // Formação & Atuação
         turmaViverMais: turmaViverMais.trim(),
@@ -205,7 +200,9 @@ export function ModalEdicao({
 
         // Critérios & Rodízio
         turnosDisponiveis: turnos,
-        servicosPrestados: servicosSelecionados,
+        ...(servicos.length !== (psicologo.servicosPrestados?.length ?? 0)
+          || servicos.some((s) => !psicologo.servicosPrestados?.includes(s))
+          ? { servicosPrestados: servicosSelecionados } : {}),
         temposAtendimento: opcoesDaPos?.tempos.length ? temposSelecionados : undefined,
         publicoAlvo: publicosSelecionados,
         publicoAlvoOutro: publicosSelecionados.includes('Outro') ? publicoOutro.trim() : '',
@@ -214,6 +211,8 @@ export function ModalEdicao({
         necessidadesOutro: undefined,
         atendimentoPreferencia: preferencia,
       });
+    } catch (erro) {
+      setAviso(erro instanceof Error ? erro.message : 'Não foi possível salvar a alteração.');
     } finally {
       setSalvando(false);
     }
@@ -604,14 +603,16 @@ export function ModalEdicao({
               <TemposAtendimentoPsicologo
                 posGraduacao={posGraduacaoViverMais || undefined}
                 segundaPosGraduacao={segundaPosGraduacao || undefined}
+                catalogo={catalogoCursos.cursos}
                 value={temposAtendimento}
                 onChange={setTemposAtendimento}
               />
 
               <div>
                 <label className="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block mb-2">
-                  Serviços Prestados
+                  Serviços autorizados pela clínica
                 </label>
+                <p className="mb-2 text-xs text-slate-500">Marque os serviços que o psicólogo pode prestar. Desmarque todos para retirar as autorizações.</p>
                 <div className="flex flex-wrap gap-2">
                   {(opcoesDaPos?.servicos ?? comValoresRegistrados(SERVICOS_PRESTADOS, servicos)).map((servico) => (
                     <label key={servico} className={chip(servicos.includes(servico))}>

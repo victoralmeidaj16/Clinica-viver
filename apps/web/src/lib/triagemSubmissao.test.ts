@@ -15,7 +15,7 @@ const valido = {
   genero: 'FEMININO',
   servicoKey: 'PSICOTERAPIA',
   modalidade: 'SOCIAL',
-  paraQuemE: 'Individual',
+  paraQuemE: 'Mulher adulta',
   turno: 'VESPERTINO',
 };
 
@@ -31,6 +31,18 @@ const endereco = {
 
 describe('validação do formulário público de triagem', () => {
   const estrita = { exigirCompatibilidadeVitrine: true };
+
+  it('exige público específico e confere a escolha com os dados de quem receberá o atendimento', () => {
+    const enviar = (paraQuemE: string, extras = {}) => validarSubmissaoTriagem({
+      ...valido, servicoKey: 'ORIENTACAO_PROFISSIONAL', paraQuemE, ...extras,
+    }, estrita);
+    expect(enviar('Individual').ok).toBe(false);
+    expect(enviar('Homem adulto').ok).toBe(false);
+    expect(enviar('Criança', { idade: '32' }).ok).toBe(false);
+    expect(enviar('Mulher adulta', { idade: '32', preferenciaGeneroPsicologo: 'MASCULINO' }))
+      .toMatchObject({ ok: true, dados: { paraQuemE: 'Mulher adulta' } });
+    expect(enviar('Criança', { idade: '7' }).ok).toBe(true);
+  });
 
   it('aplica a matriz de serviço, modalidade e público na fronteira pública', () => {
     expect(validarSubmissaoTriagem({ ...valido, servicoKey: 'AVALIACAO', paraQuemE: 'Casal' }, estrita).ok).toBe(false);

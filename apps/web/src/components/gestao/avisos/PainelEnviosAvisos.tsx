@@ -46,7 +46,7 @@ function tituloDoAviso(finalidade: string): string {
 export function PainelEnviosAvisos() {
   const [envios, setEnvios] = useState<Envio[] | null>(null);
   const [disponivel, setDisponivel] = useState(true);
-  const [soFalhas, setSoFalhas] = useState(true);
+  const [soFalhas, setSoFalhas] = useState(false);
   const [desde, setDesde] = useState('');
   const [ate, setAte] = useState('');
   const [erro, setErro] = useState<string | null>(null);

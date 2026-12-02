@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import type { CadastroPsicologoRecord, PersistedSnapshot, TriagemPacienteRecord } from './persistence';
-import { alocarLead, listarPsicologosCompativeis } from './viverMaisRodizio';
+import { alocarLead, alocarLeadEscolhido, listarPsicologosCompativeis } from './viverMaisRodizio';
 
 function psicologo(id: string, extras: Partial<CadastroPsicologoRecord> = {}): CadastroPsicologoRecord {
   return {
@@ -62,6 +62,22 @@ function snapshot(psicologos: CadastroPsicologoRecord[], triagem: TriagemPacient
 }
 
 describe('viverMaisRodizio — formato, abordagem e duração', () => {
+  it.each([
+    ['Mulher adulta', 'FEMININO', 'mulheres'],
+    ['Homem adulto', 'MASCULINO', 'criancas-homens'],
+    ['Criança', 'FEMININO', 'criancas-homens'],
+    ['Individual', 'FEMININO', 'mulheres'],
+    ['Individual', 'PREFIRO_NAO_INFORMAR', undefined],
+  ])('aplica o público %s com gênero %s em ambos os caminhos', (paraQuemE, genero, esperado) => {
+    const restrito = psicologo('criancas-homens', { publicoAlvo: ['Criança', 'Homens'] });
+    const mulheres = psicologo('mulheres', { publicoAlvo: ['Mulheres'] });
+    const pedido = lead({ paraQuemE, genero });
+    const state = snapshot([restrito, mulheres], pedido);
+    expect(alocarLead(state, pedido).psicologo?.id).toBe(esperado);
+    expect(listarPsicologosCompativeis(state, pedido).map((p) => p.id)).toEqual(esperado ? [esperado] : []);
+    expect(alocarLeadEscolhido(state, pedido, restrito.id).psicologo?.id)
+      .toBe(esperado === restrito.id ? restrito.id : undefined);
+  });
   it('aplica formato, abordagem (com 2ª pós) e duração na alocação e na listagem de compatíveis', () => {
     const presencial = psicologo('psi-presencial', {
       modalidadeAtendimento: 'PRESENCIAL',

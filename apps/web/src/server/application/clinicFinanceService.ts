@@ -96,6 +96,9 @@ export interface ResumoFinanceiroClinica {
   inadimplencia: number;
   creditoPsicologosCents: number;
   receitaClinicaCents: number;
+  /** Taxas do provedor no período; a clínica absorve e o crédito segue no bruto (§ 9.04). */
+  taxasPagamentoCents: number;
+  receitaClinicaLiquidaCents: number;
   provisionadoConvenioCents: number;
 }
 
@@ -222,6 +225,9 @@ export async function getClinicFinanceOverview(
   );
 
   const issuedChargeIds = new Set(bundle.receivables.map((item) => item.chargeId));
+  // O consolidado segue o resumo: cobrança cancelada aparece na lista, mas não conta como atendimento nem faturamento.
+  const activeChargeIds = new Set(bundle.receivables
+    .filter((item) => item.reconciliationStatus !== 'cancelled').map((item) => item.chargeId));
   const creditos = store.financial.listPersistedCredits ? await store.financial.listPersistedCredits(organizationId, filter) : listEducationalCreditLines(ledger, filter);
   const receivedByCharge = recebimentosNoPeriodo(ledger, filter, creditos);
   // Exibe também cobranças antigas que movimentaram caixa no mês selecionado.
@@ -289,10 +295,10 @@ export async function getClinicFinanceOverview(
 
         acumulado.set(item.psicologoId, {
           ...atual,
-          atendimentos: atual.atendimentos + (issuedChargeIds.has(item.chargeId) ? 1 : 0),
-          faturadoCents: atual.faturadoCents + (issuedChargeIds.has(item.chargeId) ? item.valorLiquidoCents : 0),
+          atendimentos: atual.atendimentos + (activeChargeIds.has(item.chargeId) ? 1 : 0),
+          faturadoCents: atual.faturadoCents + (activeChargeIds.has(item.chargeId) ? item.valorLiquidoCents : 0),
           recebidoCents: atual.recebidoCents + item.recebidoCents,
-          emAbertoCents: atual.emAbertoCents + (issuedChargeIds.has(item.chargeId) ? item.emAbertoCents : 0),
+          emAbertoCents: atual.emAbertoCents + (activeChargeIds.has(item.chargeId) ? item.emAbertoCents : 0),
           creditoPsicologoCents: atual.creditoPsicologoCents + item.creditoPsicologoCents,
           receitaClinicaCents: atual.receitaClinicaCents + item.receitaClinicaCents,
         });
@@ -305,6 +311,8 @@ export async function getClinicFinanceOverview(
     atendimentos.reduce((total, item) => total + selecionar(item), 0);
 
   const recebidoCents = somar((item) => item.recebidoCents) + caixa.recebido;
+  const receitaClinicaCents = somar((item) => item.receitaClinicaCents) + caixa.receita;
+  const taxasPagamentoCents = bundle.summary.feesCents;
 
   return {
     periodo: { inicio: filter.startDate, fim: filter.endDate },
@@ -319,7 +327,9 @@ export async function getClinicFinanceOverview(
       vencidoCents: vencido,
       inadimplencia: vinculadas.length || caixa.faturado ? (faturadoCents ? vencido / faturadoCents : 0) : bundle.summary.delinquencyRate,
       creditoPsicologosCents: somar((item) => item.creditoPsicologoCents),
-      receitaClinicaCents: somar((item) => item.receitaClinicaCents) + caixa.receita,
+      receitaClinicaCents,
+      taxasPagamentoCents,
+      receitaClinicaLiquidaCents: receitaClinicaCents - taxasPagamentoCents,
       provisionadoConvenioCents: caixa.aberto + somar((item) => item.custeadoPelaEmpresa && issuedChargeIds.has(item.chargeId) ? item.emAbertoCents : 0),
     },
     atendimentos,
@@ -633,6 +643,8 @@ export async function exportClinicFinanceCsv(
     linha(['Recebido', reais(resumo.recebidoCents)]),
     linha(['Crédito dos psicólogos (70%)', reais(resumo.creditoPsicologosCents)]),
     linha(['Receita da clínica (30%)', reais(resumo.receitaClinicaCents)]),
+    linha(['Taxas de pagamento (absorvidas pela clínica)', reais(resumo.taxasPagamentoCents)]),
+    linha(['Receita líquida da clínica', reais(resumo.receitaClinicaLiquidaCents)]),
     linha(['Provisionado de convênios', reais(resumo.provisionadoConvenioCents)]),
     linha(['Em aberto', reais(resumo.emAbertoCents)]),
     linha(['Vencido', reais(resumo.vencidoCents)]),

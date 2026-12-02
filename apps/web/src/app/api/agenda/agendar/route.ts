@@ -56,6 +56,12 @@ export async function POST(request: Request) {
 
     const resultado = await bookAppointments(paciente, inicios, new Date(), accessibility.data, body.usarPacote === true);
     if (!resultado.ok) {
+      if (resultado.motivo === 'PUBLICO_INCOMPATIVEL') {
+        return NextResponse.json(
+          { error: 'O público do seu cadastro precisa ser conferido pela clínica antes de reservar com este profissional.' },
+          { status: 422 }
+        );
+      }
       return NextResponse.json(
         {
           error:

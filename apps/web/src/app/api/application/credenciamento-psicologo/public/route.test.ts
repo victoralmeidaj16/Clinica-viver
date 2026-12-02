@@ -29,13 +29,14 @@ const lead: TriagemPacienteRecord = {
 afterEach(() => vi.useRealTimers());
 
 describe('compatibilidade da vitrine com o envio da escolha direta', () => {
-  it('retira da vitrine e impede escolha direta enquanto a nova seleção estiver pendente', async () => {
+  it('usa a autorização da clínica mesmo em cadastros com a antiga pendência de confirmação', async () => {
     const snapshot = { ...emptySnapshot(), cadastrosPsicologos: [{ ...psi, reconfiguracaoAtendimentoPendente: true }],
       triagensPacientes: [lead] };
     mocks.read.mockResolvedValue(snapshot);
-    expect((await (await GET()).json()).data).toEqual([]);
-    expect(alocarLeadEscolhido(snapshot, lead, psi.id, agora).psicologo).toBeUndefined();
+    expect((await (await GET()).json()).data).toMatchObject([{ id: psi.id, disponivelParaNovosPacientes: true }]);
+    expect(alocarLeadEscolhido(snapshot, lead, psi.id, agora).psicologo?.id).toBe(psi.id);
   });
+
   it('não publica a acessibilidade pessoal na vitrine', async () => {
     mocks.read.mockResolvedValue({ ...emptySnapshot(), cadastrosPsicologos: [{ ...psi,
       acessibilidade: { necessita: true, descricao: 'Recurso de acessibilidade fictício.' },
@@ -56,14 +57,18 @@ describe('compatibilidade da vitrine com o envio da escolha direta', () => {
   });
   const casos: [string, Partial<CadastroPsicologoRecord>, Partial<TriagemPacienteRecord>, boolean][] = [
     ['mesmo telefone e email do profissional', {}, {}, true],
+    ['nenhum serviço homologado', { servicosHabilitados: [] }, {}, false],
     ['modalidade não cadastrada', { modalidadesAtendidas: [] }, {}, false],
     ['modalidade incompatível', { modalidadesAtendidas: ['PARTICULAR'] }, {}, false],
     ['turnos legados e múltiplos', {}, { turno: 'TARDE,MANHA' }, true],
     ['turno incompatível', {}, { turno: 'NOITE' }, false],
     ['público incompatível', {}, { paraQuemE: 'Criança' }, false],
-    ['Individual × Homens', { publicoAlvo: ['Homens'] }, { paraQuemE: 'Individual' }, true],
-    ['Individual × Mulheres', { publicoAlvo: ['Mulheres'] }, { paraQuemE: 'Individual' }, true],
-    ['Individual × Idoso', { publicoAlvo: ['Idoso'] }, { paraQuemE: 'Individual' }, true],
+    ['Mulher adulta × Criança e Homens', { publicoAlvo: ['Criança', 'Homens'] }, { paraQuemE: 'Mulher adulta' }, false],
+    ['Homem adulto × Criança e Homens', { publicoAlvo: ['Criança', 'Homens'] }, { paraQuemE: 'Homem adulto' }, true],
+    ['Criança × Criança e Homens', { publicoAlvo: ['Criança', 'Homens'] }, { paraQuemE: 'Criança' }, true],
+    ['Mulher adulta × Mulheres', { publicoAlvo: ['Mulheres'] }, { paraQuemE: 'Mulher adulta' }, true],
+    ['Pessoa idosa × Idoso', { publicoAlvo: ['Idoso'] }, { paraQuemE: 'Pessoa idosa' }, true],
+    ['Individual sem dados × Homens', { publicoAlvo: ['Homens'] }, { paraQuemE: 'Individual' }, false],
     ['Infantil × Criança', { publicoAlvo: ['Criança'] }, { paraQuemE: 'Infantil' }, true],
     ['Individual × Casais', { publicoAlvo: ['Casais'] }, { paraQuemE: 'Individual' }, false],
     ['Individual × Família', { publicoAlvo: ['Família'] }, { paraQuemE: 'Individual' }, false],
@@ -71,9 +76,9 @@ describe('compatibilidade da vitrine com o envio da escolha direta', () => {
     ['Individual × Adolescente', { publicoAlvo: ['Adolescente'] }, { paraQuemE: 'Individual' }, false],
     ['Individual × Grupo', { publicoAlvo: ['Grupo'] }, { paraQuemE: 'Individual' }, false],
     ['Casal × Casais', { publicoAlvo: ['Casais'] }, { servicoKey: 'PSICOTERAPIA_CASAL', paraQuemE: 'Casal' }, true],
-    ['avaliação e público compatíveis', { servicosHabilitados: ['AVALIACAO'], publicoAlvo: ['Mulheres'] }, { servicoKey: 'AVALIACAO', paraQuemE: 'Individual' }, true],
-    ['avaliação com serviço incompatível', { servicosHabilitados: ['PSICOTERAPIA'], publicoAlvo: ['Mulheres'] }, { servicoKey: 'AVALIACAO', paraQuemE: 'Individual' }, false],
-    ['avaliação com público incompatível', { servicosHabilitados: ['AVALIACAO'], publicoAlvo: ['Casais'] }, { servicoKey: 'AVALIACAO', paraQuemE: 'Individual' }, false],
+    ['avaliação e público compatíveis', { servicosHabilitados: ['AVALIACAO'], publicoAlvo: ['Mulheres'] }, { servicoKey: 'AVALIACAO', paraQuemE: 'Mulher adulta' }, true],
+    ['avaliação com serviço incompatível', { servicosHabilitados: ['PSICOTERAPIA'], publicoAlvo: ['Mulheres'] }, { servicoKey: 'AVALIACAO', paraQuemE: 'Mulher adulta' }, false],
+    ['avaliação com público incompatível', { servicosHabilitados: ['AVALIACAO'], publicoAlvo: ['Casais'] }, { servicoKey: 'AVALIACAO', paraQuemE: 'Mulher adulta' }, false],
     ['necessidade incompatível', {}, { necessidadesPaciente: ['Luto'] }, false],
     ['necessidade compatível', {}, { necessidadesPaciente: ['Ansiedade'] }, true],
     ['psicoterapia habilita casal', { publicoAlvo: ['Casais'] }, { servicoKey: 'PSICOTERAPIA_CASAL', paraQuemE: 'Casal' }, true],

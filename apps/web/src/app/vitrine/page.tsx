@@ -8,8 +8,9 @@ import { TurnoPreferenceField } from '@/components/forms/TurnoPreferenceField';
 import { demandasParaSelecao, useDemandasClinicas } from '@/components/forms/useDemandasClinicas';
 import { validateGender, type GenderValue } from '@/lib/gender';
 import { CAMPO_ARMADILHA } from '@/lib/triagemSubmissao';
+import { erroDadosDoPublico } from '@/lib/publicoPaciente';
 import { maskCpf, validCpf } from '@/lib/cpf';
-import { attendancePriceLabel } from '@/lib/attendancePricing';
+import { attendancePriceLabel, DEFAULT_ATTENDANCE_PRICES, parseAttendancePrices } from '@/lib/attendancePricing';
 import { maskBrazilPhoneInput, normalizeBrazilPhone } from '@/lib/brazilPhone';
 import { BookingReceipt } from '@/components/vitrine/BookingReceipt';
 import { PublicoAtendimentoField } from '@/components/vitrine/PublicoAtendimentoField';
@@ -162,6 +163,19 @@ export default function ViverMaisLandingPage() {
   const [conveniosDisponiveis, setConveniosDisponiveis] = useState<string[]>([]);
   const [conveniosLoading, setConveniosLoading] = useState(true);
   const [conveniosError, setConveniosError] = useState(false);
+  const [tabelaPrecos, setTabelaPrecos] = useState(DEFAULT_ATTENDANCE_PRICES);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/application/precos-atendimento', { cache: 'no-store', signal: controller.signal })
+      .then((response) => response.json())
+      .then((body) => {
+        const tabela = parseAttendancePrices(body.data);
+        if (tabela) setTabelaPrecos(tabela);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -296,6 +310,8 @@ export default function ViverMaisLandingPage() {
   };
 
   // Tabela de preços e serviços da vitrine
+  const precoDaVitrine = (servico: ServicoKey, modalidade: ModalidadeKey) =>
+    attendancePriceLabel(servico, modalidade, tabelaPrecos);
   const precos: Record<ServicoKey, ServicoVitrine> = {
     PSICOTERAPIA: {
       titulo: 'Psicoterapia Individual',
@@ -304,8 +320,8 @@ export default function ViverMaisLandingPage() {
       duracao: '50min',
       imagem: '/psicoterapia_individual.jpg',
       opcoes: [
-        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social', preco: attendancePriceLabel('PSICOTERAPIA', 'SOCIAL') },
-        { tipo: 'PARTICULAR', label: 'Agendamento Particular', preco: attendancePriceLabel('PSICOTERAPIA', 'PARTICULAR') }
+        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social', preco: precoDaVitrine('PSICOTERAPIA', 'SOCIAL') },
+        { tipo: 'PARTICULAR', label: 'Agendamento Particular', preco: precoDaVitrine('PSICOTERAPIA', 'PARTICULAR') }
       ]
     },
     PSICOTERAPIA_CASAL: {
@@ -315,8 +331,8 @@ export default function ViverMaisLandingPage() {
       duracao: '1h30min',
       imagem: '/psicoterapia_casal.jpg',
       opcoes: [
-        { tipo: 'CASAL_SOCIAL', label: 'Agendamento Acessível/Social (Casal)', preco: attendancePriceLabel('PSICOTERAPIA_CASAL', 'CASAL_SOCIAL') },
-        { tipo: 'CASAL_PARTICULAR', label: 'Agendamento Particular (Casal)', preco: attendancePriceLabel('PSICOTERAPIA_CASAL', 'CASAL_PARTICULAR') }
+        { tipo: 'CASAL_SOCIAL', label: 'Agendamento Acessível/Social (Casal)', preco: precoDaVitrine('PSICOTERAPIA_CASAL', 'CASAL_SOCIAL') },
+        { tipo: 'CASAL_PARTICULAR', label: 'Agendamento Particular (Casal)', preco: precoDaVitrine('PSICOTERAPIA_CASAL', 'CASAL_PARTICULAR') }
       ]
     },
     AVALIACAO: {
@@ -325,8 +341,8 @@ export default function ViverMaisLandingPage() {
       duracao: 'variável conforme testes e manejo do profissional',
       imagem: '/avaliacao_psicologica.jpg',
       opcoes: [
-        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social', preco: attendancePriceLabel('AVALIACAO', 'SOCIAL') },
-        { tipo: 'PARTICULAR', label: 'Agendamento Particular', preco: attendancePriceLabel('AVALIACAO', 'PARTICULAR') }
+        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social', preco: precoDaVitrine('AVALIACAO', 'SOCIAL') },
+        { tipo: 'PARTICULAR', label: 'Agendamento Particular', preco: precoDaVitrine('AVALIACAO', 'PARTICULAR') }
       ]
     },
     ORIENTACAO_PROFISSIONAL: {
@@ -335,8 +351,8 @@ export default function ViverMaisLandingPage() {
       duracao: '50min',
       imagem: '/orientacao_profissional.jpg',
       opcoes: [
-        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social', preco: attendancePriceLabel('ORIENTACAO_PROFISSIONAL', 'SOCIAL') },
-        { tipo: 'PARTICULAR', label: 'Agendamento Particular', preco: attendancePriceLabel('ORIENTACAO_PROFISSIONAL', 'PARTICULAR') }
+        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social', preco: precoDaVitrine('ORIENTACAO_PROFISSIONAL', 'SOCIAL') },
+        { tipo: 'PARTICULAR', label: 'Agendamento Particular', preco: precoDaVitrine('ORIENTACAO_PROFISSIONAL', 'PARTICULAR') }
       ]
     },
     ORIENTACAO_PARENTAL: {
@@ -349,10 +365,10 @@ export default function ViverMaisLandingPage() {
       ],
       imagem: '/orientacao_parental.jpg',
       opcoes: [
-        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social (Individual)', preco: attendancePriceLabel('ORIENTACAO_PARENTAL', 'SOCIAL') },
-        { tipo: 'PARTICULAR', label: 'Agendamento Particular (Individual)', preco: attendancePriceLabel('ORIENTACAO_PARENTAL', 'PARTICULAR') },
-        { tipo: 'FAMILIA_SOCIAL', label: 'Agendamento Acessível/Social (Em família)', preco: attendancePriceLabel('ORIENTACAO_PARENTAL', 'FAMILIA_SOCIAL') },
-        { tipo: 'FAMILIA_PARTICULAR', label: 'Agendamento Particular (Em família)', preco: attendancePriceLabel('ORIENTACAO_PARENTAL', 'FAMILIA_PARTICULAR') }
+        { tipo: 'SOCIAL', label: 'Agendamento Acessível/Social (Individual)', preco: precoDaVitrine('ORIENTACAO_PARENTAL', 'SOCIAL') },
+        { tipo: 'PARTICULAR', label: 'Agendamento Particular (Individual)', preco: precoDaVitrine('ORIENTACAO_PARENTAL', 'PARTICULAR') },
+        { tipo: 'FAMILIA_SOCIAL', label: 'Agendamento Acessível/Social (Em família)', preco: precoDaVitrine('ORIENTACAO_PARENTAL', 'FAMILIA_SOCIAL') },
+        { tipo: 'FAMILIA_PARTICULAR', label: 'Agendamento Particular (Em família)', preco: precoDaVitrine('ORIENTACAO_PARENTAL', 'FAMILIA_PARTICULAR') }
       ]
     }
   };
@@ -430,12 +446,7 @@ export default function ViverMaisLandingPage() {
   };
 
   const continuarMatch = () => {
-    const paraQuem = form.paraQuemE === 'Outro' ? form.paraQuemEOutro.trim() : form.paraQuemE;
-    if (
-      !paraQuem
-      || !form.turno
-      || !publicoVitrinePermitido(selectedService ?? undefined, selectedModalidade ?? undefined, paraQuem)
-    ) {
+    if (!escolhaPublicoValida || !form.turno) {
       alert('Responda às perguntas obrigatórias para continuar.');
       return;
     }
@@ -489,6 +500,11 @@ export default function ViverMaisLandingPage() {
       alert('Selecione o gênero e, se escolher Outro, informe a descrição.');
       return;
     }
+    const erroPublico = erroDadosDoPublico(form);
+    if (erroPublico) {
+      alert(erroPublico);
+      return;
+    }
     if (!form.logradouro.trim() || !form.bairro.trim() || !form.cidade.trim() || !form.estadoUf.trim()) {
       alert('Confirme o endereço completo: rua, bairro, cidade e UF.');
       return;
@@ -504,10 +520,6 @@ export default function ViverMaisLandingPage() {
       alert(erroResponsavel);
       return;
     }
-    if (selectedService !== 'ORIENTACAO_PARENTAL' && form.paraQuemE === 'Outro' && !form.paraQuemEOutro.trim()) {
-      alert('Especifique para quem é o atendimento.');
-      return;
-    }
     setIsSubmitting(true);
     try {
       const resp = await fetch('/api/application/triagem', {
@@ -517,7 +529,7 @@ export default function ViverMaisLandingPage() {
           ...form,
           nomeSocial: temNomeSocialPaciente && form.nomeSocial.trim() ? form.nomeSocial.trim() : undefined,
           [CAMPO_ARMADILHA]: armadilha,
-          paraQuemE: form.paraQuemE === 'Outro' && form.paraQuemEOutro.trim() ? `Outro: ${form.paraQuemEOutro.trim()}` : form.paraQuemE,
+          paraQuemE: paraQuemSelecionado,
           servico: selectedService ? precos[selectedService]?.titulo : '',
           servicoKey: selectedService,
           modalidade: selectedModalidade,
@@ -985,7 +997,6 @@ export default function ViverMaisLandingPage() {
               <div>
                 <span className="text-[10px] font-black uppercase tracking-widest text-psi-vibrant">Recomendação inteligente · 4 perguntas</span>
                 <h3 className="mt-1 text-2xl font-black text-ink">Conte só o necessário</h3>
-                <p className="mt-1 text-xs text-muted">Nenhum dado pessoal será pedido nesta etapa.</p>
               </div>
               <button type="button" onClick={() => setStep('CAMINHO')} className="text-xs font-bold text-muted hover:text-ink">Voltar</button>
             </div>

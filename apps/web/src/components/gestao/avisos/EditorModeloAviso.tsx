@@ -8,13 +8,14 @@ import {
   type CanalAviso,
   type ConfiguracaoDoAviso,
 } from '@/lib/avisos/catalogo';
-import { renderizarModelo, validarModelo } from '@/lib/avisos/modelo';
+import { renderizarModelo, validarAssuntoEmail, validarModelo } from '@/lib/avisos/modelo';
 import { dataHoraBr } from '@/components/gestao/gestaoApi';
 import { PILULA_CAMPO, rotuloDoCampo, TextoComCampos } from './TextoComCampos';
 
 export interface VersaoDoModelo {
   versao: number;
   texto: string | null;
+  assunto?: string | null;
   canal: CanalAviso;
   ativo: boolean;
   alteradoEm: string;
@@ -30,11 +31,13 @@ export interface ModeloDoEditor {
   editavel: boolean;
 }
 
+export type EdicaoDeAviso = { texto: string | null; assunto?: string | null; canal: CanalAviso; ativo: boolean };
+
 interface Props {
   aviso: AvisoDoCatalogo;
   modelo: ModeloDoEditor;
   salvando: boolean;
-  onSalvar: (entrada: { texto: string | null; canal: CanalAviso; ativo: boolean }) => Promise<void>;
+  onSalvar: (entrada: EdicaoDeAviso) => Promise<void>;
 }
 
 /**
@@ -43,6 +46,7 @@ interface Props {
  */
 export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) {
   const [texto, setTexto] = useState(modelo.configuracao.texto ?? aviso.modeloPadrao);
+  const [assunto, setAssunto] = useState(modelo.configuracao.assunto ?? aviso.email?.assuntoPadrao ?? '');
   const [canal, setCanal] = useState<CanalAviso>(modelo.configuracao.canal);
   const [ativo, setAtivo] = useState(modelo.configuracao.ativo);
   const [verHistorico, setVerHistorico] = useState(false);
@@ -54,7 +58,11 @@ export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) 
   );
   const problemas = validarModelo(texto, aviso.campos.map((c) => c.nome), aviso.camposObrigatorios);
   const ehPadrao = texto.trim() === aviso.modeloPadrao.trim();
+  const assuntoSalvo = aviso.email && assunto.trim() !== aviso.email.assuntoPadrao ? assunto.trim() : null;
+  const problemasAssunto = aviso.email ? validarAssuntoEmail(assunto, aviso.email.camposAssunto) : [];
+  const erros = [...problemas.map((problema) => problema.mensagem), ...problemasAssunto];
   const mudou = (ehPadrao ? null : texto) !== modelo.configuracao.texto
+    || (aviso.email && assuntoSalvo !== (modelo.configuracao.assunto ?? null))
     || canal !== modelo.configuracao.canal || ativo !== modelo.configuracao.ativo;
 
   function inserirCampo(nome: string) {
@@ -72,19 +80,33 @@ export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) 
 
   return (
     <div className="space-y-4">
+      {aviso.email && (
+        <label className="block text-[11px] font-bold text-muted">
+          Assunto do e-mail
+          <input value={assunto} onChange={(event) => setAssunto(event.target.value)} maxLength={200}
+            className="mt-1 block w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink" />
+          {aviso.email.camposAssunto.length > 0 && (
+            <span className="mt-1 block font-normal">Campos no assunto: {aviso.email.camposAssunto.map((nome) => `{{${nome}}}`).join(', ')}</span>
+          )}
+        </label>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <label className="block text-[11px] font-bold text-muted">
-          Texto da mensagem {ehPadrao && <span className="font-normal">(texto padrão)</span>}
+          {aviso.email ? 'Texto do e-mail' : 'Texto da mensagem'} {ehPadrao && <span className="font-normal">(texto padrão)</span>}
           <TextoComCampos ref={area} value={texto} onChange={setTexto} rows={16} />
         </label>
         <div className="text-[11px] font-bold text-muted">
           Prévia com valores de exemplo
           <pre className="mt-1 max-h-[22rem] overflow-auto whitespace-pre-wrap rounded-xl border border-line bg-psi-light px-3 py-2 font-sans text-[12px] font-normal leading-5 text-ink">
+            {aviso.email && (
+              <><strong>Assunto: {renderizarModelo(assunto, exemplos)}</strong>{'\n\n'}</>
+            )}
             {renderizarModelo(texto, exemplos)}
           </pre>
         </div>
       </div>
 
+      {aviso.email?.complemento && <p className="text-[11px] text-muted">{aviso.email.complemento}</p>}
       <div>
         <p className="text-[11px] font-bold text-muted">Campos disponíveis — clique para inserir no cursor</p>
         <div className="mt-1 flex flex-wrap gap-1.5">
@@ -107,7 +129,7 @@ export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) 
       </div>
 
       <div className="flex flex-wrap items-end gap-4">
-        <label className="text-[11px] font-bold text-muted">
+        {!aviso.email && <label className="text-[11px] font-bold text-muted">
           Canal
           <select
             value={canal}
@@ -116,7 +138,8 @@ export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) 
           >
             {aviso.canais.map((opcao) => <option key={opcao} value={opcao}>{ROTULO_CANAL[opcao]}</option>)}
           </select>
-        </label>
+        </label>}
+        {aviso.email?.canalEm && <p className="text-[11px] text-muted">Canal de envio configurado em “{aviso.email.canalEm}”.</p>}
         {!aviso.essencial && !aviso.ativacaoEm && (
           <label className="flex items-center gap-2 text-xs font-bold text-ink">
             <input type="checkbox" checked={ativo} onChange={(event) => setAtivo(event.target.checked)} />
@@ -128,17 +151,17 @@ export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) 
             Ativação em <a className="font-bold text-psi-vibrant underline" href={aviso.ativacaoEm.href}>{aviso.ativacaoEm.rotulo}</a>.
           </p>
         )}
-        {aviso.canais.length === 1 && (
+        {!aviso.email && aviso.canais.length === 1 && (
           <p className="text-[11px] text-muted">Este aviso ainda só tem o canal {ROTULO_CANAL[aviso.canais[0]]}.</p>
         )}
-        {aviso.canais.includes('email') && (
-          <p className="text-[11px] text-muted">O texto editado vale para o WhatsApp; o e-mail mantém o layout próprio.</p>
+        {!aviso.email && aviso.canais.includes('email') && (
+          <p className="text-[11px] text-muted">O texto do WhatsApp é editado aqui. O e-mail tem seu próprio modelo na lista de avisos.</p>
         )}
       </div>
 
-      {problemas.length > 0 && (
+      {erros.length > 0 && (
         <ul className="space-y-1 text-xs font-semibold text-rose-700">
-          {problemas.map((problema) => <li key={problema.mensagem}>{problema.mensagem}</li>)}
+          {erros.map((erro, i) => <li key={`${i}-${erro}`}>{erro}</li>)}
         </ul>
       )}
       {!modelo.editavel && (
@@ -148,14 +171,17 @@ export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) 
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          disabled={salvando || !mudou || problemas.length > 0 || !modelo.editavel}
-          onClick={() => void onSalvar({ texto: ehPadrao ? null : texto, canal, ativo })}
+          disabled={salvando || !mudou || erros.length > 0 || !modelo.editavel}
+          onClick={() => void onSalvar({ texto: ehPadrao ? null : texto, ...(aviso.email ? { assunto: assuntoSalvo } : {}), canal, ativo })}
           className="btn-primary min-h-10 justify-center disabled:opacity-50"
         >
           <Save className="h-4 w-4" /> Salvar como versão {modelo.configuracao.versao + 1}
         </button>
-        <button type="button" onClick={() => setTexto(aviso.modeloPadrao)} className="btn-ghost min-h-10 justify-center">
-          <RotateCcw className="h-4 w-4" /> Voltar ao texto padrão
+        <button type="button" onClick={() => {
+          setTexto(aviso.modeloPadrao);
+          setAssunto(aviso.email?.assuntoPadrao ?? '');
+        }} className="btn-ghost min-h-10 justify-center">
+          <RotateCcw className="h-4 w-4" /> Voltar ao padrão
         </button>
         <button type="button" onClick={() => setVerHistorico((v) => !v)} className="btn-ghost min-h-10 justify-center">
           <History className="h-4 w-4" /> Versões ({modelo.versoes.length})
@@ -173,9 +199,13 @@ export function EditorModeloAviso({ aviso, modelo, salvando, onSalvar }: Props) 
                 </span>
                 <span className="text-muted">{dataHoraBr(versao.alteradoEm)}{versao.alteradoPorNome ? ` · ${versao.alteradoPorNome}` : ''}</span>
               </div>
+              {aviso.email && <p>Assunto: {versao.assunto ?? '(padrão)'}</p>}
               <pre className="max-h-40 overflow-auto whitespace-pre-wrap font-mono text-[11px] text-muted">{versao.texto ?? '(texto padrão)'}</pre>
-              <button type="button" onClick={() => setTexto(versao.texto ?? aviso.modeloPadrao)} className="text-[11px] font-bold text-psi-vibrant underline">
-                Carregar este texto no editor
+              <button type="button" onClick={() => {
+                setTexto(versao.texto ?? aviso.modeloPadrao);
+                setAssunto(versao.assunto ?? aviso.email?.assuntoPadrao ?? '');
+              }} className="text-[11px] font-bold text-psi-vibrant underline">
+                Carregar esta versão no editor
               </button>
             </li>
           ))}

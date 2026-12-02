@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { areaRelatorio, contemTermo, dentroDoPeriodo, formatarCelula } from '@/lib/relatorios/areas';
+import { areaRelatorio, contemTermo, dentroDoPeriodo, formatarCelula, totaisDoRelatorio } from '@/lib/relatorios/areas';
 import { arquivoDoRelatorio, descricaoDosFiltros, tomDaSituacao } from './relatorioArquivo';
 import { filtrosDaUrl, type RelatorioDaArea } from './relatoriosArea';
 
@@ -45,6 +45,14 @@ describe('exportação dos relatórios por área', () => {
     const vazio = { ...relatorio, linhas: [] };
     await expect(arquivoDoRelatorio(vazio, 'pdf')).resolves.toBeInstanceOf(Buffer);
     await expect(arquivoDoRelatorio(vazio, 'xlsx')).resolves.toBeInstanceOf(Buffer);
+  });
+
+  it('deixa as linhas canceladas fora dos totais, mas na listagem', () => {
+    const comCancelada = [...relatorio.linhas, { ...relatorio.linhas[0], situacao: 'Cancelada', valor: 130, recebido: 0, referencia: 'cob-3' }];
+    const { somas, canceladasExcluidas } = totaisDoRelatorio(relatorio.area.colunas, comCancelada);
+    expect(Object.fromEntries(somas)).toEqual({ valor: 210.5, recebido: 120 });
+    expect(canceladasExcluidas).toBe(1);
+    expect(totaisDoRelatorio(relatorio.area.colunas, relatorio.linhas).canceladasExcluidas).toBe(0);
   });
 
   it('descreve os filtros e o que o período considera', () => {

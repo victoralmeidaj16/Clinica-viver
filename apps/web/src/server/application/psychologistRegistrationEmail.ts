@@ -1,5 +1,8 @@
 import 'server-only';
 
+import { MODELOS_EMAIL, type FinalidadeEmailEditavel } from '@/lib/avisos/catalogoEmail';
+import { registrarEnvioDeAviso } from '@/server/communication/avisosEnviosRepository';
+import { modeloDeEmailVigente } from './modelosAvisos';
 import type { CadastroPsicologoRecord } from './persistence';
 import { montarEmailViverMais } from './viverMaisEmailTemplate';
 import { dataHoraBrasilia, type ComprovanteGerado } from './termoAdesaoComprovante';
@@ -16,6 +19,12 @@ export interface ResultadoEmailPsicologo {
   situacao: SituacaoEmail;
   codigo?: number;
   detalhe?: string;
+}
+
+type EdicaoEmail = { assunto?: string; texto?: string };
+
+function paragrafosEditados(texto: string): string[] {
+  return escaparHtml(texto).split(/\n{2,}/).map((paragrafo) => paragrafo.replace(/\n/g, '<br>'));
 }
 
 interface ConteudoEmail {
@@ -87,17 +96,14 @@ export function configuracaoEmail() {
   };
 }
 
-export function conteudoCadastroRecebido(nome: string): ConteudoEmail {
+export function conteudoCadastroRecebido(nome: string, edicao?: EdicaoEmail): ConteudoEmail {
   const seguro = escaparHtml(nome);
   return {
-    subject: 'Recebemos seu cadastro — Viver Mais Psicologia',
+    subject: edicao?.assunto ?? MODELOS_EMAIL.email_cadastro_psicologo_recebido.email.assuntoPadrao,
     text: [
       `Olá, ${nome}!`,
       '',
-      'Seja bem-vindo(a) à Viver Mais Psicologia.',
-      'Recebemos seu cadastro profissional e seu perfil já está sendo analisado pela nossa gestão.',
-      '',
-      'Nenhuma ação é necessária neste momento.',
+      edicao?.texto ?? MODELOS_EMAIL.email_cadastro_psicologo_recebido.modeloPadrao,
       '',
       'Equipe Viver Mais Psicologia',
     ].join('\n'),
@@ -106,7 +112,7 @@ export function conteudoCadastroRecebido(nome: string): ConteudoEmail {
       eyebrow: 'Credenciamento profissional',
       titulo: 'Seu cadastro chegou até nós',
       saudacao: `Olá, <strong>${seguro}</strong>!`,
-      paragrafos: [
+      paragrafos: edicao?.texto ? paragrafosEditados(edicao.texto) : [
         'Seja bem-vindo(a) à Viver Mais Psicologia.',
         'Recebemos seu cadastro profissional e seu perfil já está sendo analisado com cuidado pela nossa gestão.',
         '<strong style="color:#2a2028;">Nenhuma ação é necessária neste momento.</strong>',
@@ -119,17 +125,18 @@ export function conteudoCadastroAprovado(
   nome: string,
   portalUrl: string,
   activationUrl?: string,
-  aceitoEm?: string
+  aceitoEm?: string,
+  edicao?: EdicaoEmail
 ): ConteudoEmail {
   const seguro = escaparHtml(nome);
   const portalSeguro = escaparHtml(portalUrl);
   const ativacaoSegura = activationUrl ? escaparHtml(activationUrl) : undefined;
   return {
-    subject: 'Cadastro aprovado — acesse o portal Viver Mais',
+    subject: edicao?.assunto ?? MODELOS_EMAIL.email_cadastro_psicologo_aprovado.email.assuntoPadrao,
     text: [
       `Olá, ${nome}!`,
       '',
-      'Seu cadastro profissional foi aprovado pela Viver Mais Psicologia.',
+      edicao?.texto ?? MODELOS_EMAIL.email_cadastro_psicologo_aprovado.modeloPadrao,
       ...(aceitoEm ? ['', `Segue em anexo seu Comprovante de Aceite Eletrônico do Termo de Adesão. Aceito em: ${dataHoraBrasilia(aceitoEm)}.`] : []),
       '',
       `Portal: ${portalUrl}`,
@@ -148,7 +155,9 @@ export function conteudoCadastroAprovado(
       titulo: 'Boas-vindas à Viver Mais',
       saudacao: `Olá, <strong>${seguro}</strong>!`,
       paragrafos: [
-        'Seu cadastro profissional foi <strong style="color:#43265e;">aprovado</strong>. É uma alegria ter você com a gente.',
+        ...(edicao?.texto ? paragrafosEditados(edicao.texto) : [
+          'Seu cadastro profissional foi <strong style="color:#43265e;">aprovado</strong>. É uma alegria ter você com a gente.',
+        ]),
         ativacaoSegura
           ? 'Para começar, cadastre sua senha pessoal usando o botão abaixo. Depois disso, seu acesso ao portal estará liberado.'
           : 'Seu acesso já está disponível. Entre no portal para continuar sua jornada com a clínica.',
@@ -210,14 +219,28 @@ async function enviar(
   }
 }
 
+async function enviarComModelo(
+  record: CadastroPsicologoRecord,
+  finalidade: FinalidadeEmailEditavel,
+  idempotencyKey: string,
+  montar: (nome: string, edicao: EdicaoEmail) => ConteudoEmail
+): Promise<ResultadoEmailPsicologo> {
+  const nome = nomeDeExibicao(record);
+  const edicao = await modeloDeEmailVigente(finalidade, { nome_profissional: nome });
+  const resultado = await enviar(record, idempotencyKey, montar(nome, edicao));
+  await registrarEnvioDeAviso({
+    finalidade, chaveDedupe: idempotencyKey, canal: 'email', destinatarioTipo: 'psicologo',
+    destino: record.email, referencia: `cadastro:${record.id}`,
+    situacao: resultado.situacao, modeloVersao: edicao.versao,
+  });
+  return resultado;
+}
+
 export async function avisarCadastroRecebidoPorEmail(
   record: CadastroPsicologoRecord
 ): Promise<ResultadoEmailPsicologo> {
-  return enviar(
-    record,
-    `psychologist-registration-received-${record.id}`,
-    conteudoCadastroRecebido(nomeDeExibicao(record))
-  );
+  return enviarComModelo(record, 'email_cadastro_psicologo_recebido',
+    `psychologist-registration-received-${record.id}`, conteudoCadastroRecebido);
 }
 
 export async function avisarCadastroAprovadoPorEmail(
@@ -227,13 +250,13 @@ export async function avisarCadastroAprovadoPorEmail(
   tentativaId?: string,
   comprovante?: ComprovanteGerado
 ): Promise<ResultadoEmailPsicologo> {
-  return enviar(
-    record,
+  return enviarComModelo(
+    record, 'email_cadastro_psicologo_aprovado',
     `psychologist-registration-approved-${record.id}${tentativaId ? `-${tentativaId}` : ''}`,
-    {
-      ...conteudoCadastroAprovado(nomeDeExibicao(record), portalUrl, activationUrl,
-        comprovante ? record.aceiteTermoAdesao?.aceitoEm : undefined),
+    (nome, edicao) => ({
+      ...conteudoCadastroAprovado(nome, portalUrl, activationUrl,
+        comprovante ? record.aceiteTermoAdesao?.aceitoEm : undefined, edicao),
       ...(comprovante ? { attachments: [{ filename: comprovante.arquivo, content: comprovante.pdf.toString('base64') }] } : {}),
-    }
+    })
   );
 }

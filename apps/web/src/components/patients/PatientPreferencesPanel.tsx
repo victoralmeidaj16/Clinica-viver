@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { TURNOS_ATENDIMENTO, normalizarTurnosPreferencia } from '@/lib/turnos';
 import { modalitiesForService } from '@/lib/patientCareOptions';
+import { opcoesPublicoDoPedido } from '@/lib/vitrinePublico';
 import type { CampoPreferencia, ValorPreferencia } from '@/lib/preferenciasSolicitacao';
 import { chamarGestao } from '@/components/gestao/gestaoApi';
 import { PreferenciasResumo } from './PreferenciasResumo';
@@ -33,6 +34,8 @@ export default function PatientPreferencesPanel({ patient, onChange }: {
   const [genero, setGenero] = useState(patient.preferenciaGeneroPsicologo ?? 'SEM_PREFERENCIA');
   const [duracao, setDuracao] = useState(patient.duracaoSessaoMinutos ? String(patient.duracaoSessaoMinutos) : '');
   const [modalidade, setModalidade] = useState(patient.modalidade ?? '');
+  const [novoPublico, setNovoPublico] = useState('');
+  const [outroPublico, setOutroPublico] = useState('');
   const [abordagem, setAbordagem] = useState(patient.abordagemDesejada ?? '');
   const [motivo, setMotivo] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -40,6 +43,7 @@ export default function PatientPreferencesPanel({ patient, onChange }: {
 
   if (!patient.leadId) return null;
   const modalidades = patient.servicoKey ? modalitiesForService(patient.servicoKey) : [];
+  const opcoesPublico = opcoesPublicoDoPedido(patient.servicoKey, modalidade);
 
   const salvar = async () => {
     setEnviando(true);
@@ -54,10 +58,13 @@ export default function PatientPreferencesPanel({ patient, onChange }: {
           preferenciaGeneroPsicologo: genero,
           duracaoSessaoMinutos: duracao,
           abordagemDesejada: abordagem,
+          ...(novoPublico ? { paraQuemE: novoPublico === 'Outro' ? `Outro: ${outroPublico.trim()}` : novoPublico } : {}),
           ...(modalidade && modalidade !== patient.modalidade ? { modalidade } : {}),
         },
       }, 'PUT');
       setEditando(false);
+      setNovoPublico('');
+      setOutroPublico('');
       setMotivo('');
       await onChange();
     } catch (causa) {
@@ -101,6 +108,19 @@ export default function PatientPreferencesPanel({ patient, onChange }: {
             ))}
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {opcoesPublico.length > 0 && (
+              <label className="text-[11px] font-bold text-muted">Para quem é o atendimento?
+                <select value={novoPublico} onChange={(event) => setNovoPublico(event.target.value)} className={campo}>
+                  <option value="">{patient.paraQuemE ?? 'Selecione o público'}</option>
+                  {opcoesPublico.map((opcao) => <option key={opcao} value={opcao}>{opcao}</option>)}
+                </select>
+              </label>
+            )}
+            {novoPublico === 'Outro' && (
+              <label className="text-[11px] font-bold text-muted">Especifique o público
+                <input value={outroPublico} onChange={(event) => setOutroPublico(event.target.value)} className={campo} />
+              </label>
+            )}
             <label className="text-[11px] font-bold text-muted">Formato
               <select value={formato} onChange={(event) => setFormato(event.target.value)} className={campo}>
                 <option value="">Não informado</option>
@@ -125,7 +145,7 @@ export default function PatientPreferencesPanel({ patient, onChange }: {
             </label>
             {modalidades.length > 0 && (
               <label className="text-[11px] font-bold text-muted">Faixa de valor
-                <select value={modalidade} onChange={(event) => setModalidade(event.target.value)} className={campo}>
+                <select value={modalidade} onChange={(event) => { setModalidade(event.target.value); setNovoPublico(''); }} className={campo}>
                   {modalidades.map(([valor, rotulo]) => <option key={valor} value={valor}>{rotulo}</option>)}
                 </select>
               </label>
@@ -138,7 +158,7 @@ export default function PatientPreferencesPanel({ patient, onChange }: {
             <input value={motivo} onChange={(event) => setMotivo(event.target.value)} placeholder="Ex.: paciente pediu outro período" className={campo} />
           </label>
           {erro && <p className="text-xs font-semibold text-rose-700">{erro}</p>}
-          <button type="button" disabled={enviando || !turnos.length} onClick={() => void salvar()} className="btn-primary min-h-10 justify-center disabled:opacity-50">
+          <button type="button" disabled={enviando || !turnos.length || (novoPublico === 'Outro' && !outroPublico.trim())} onClick={() => void salvar()} className="btn-primary min-h-10 justify-center disabled:opacity-50">
             {enviando ? 'Salvando…' : 'Salvar preferências'}
           </button>
         </div>

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
-const state = vi.hoisted(() => ({ query: vi.fn(), beginTransaction: vi.fn(), rollback: vi.fn(), commit: vi.fn(), release: vi.fn() }));
+const state = vi.hoisted(() => ({ query: vi.fn(), execute: vi.fn(), beginTransaction: vi.fn(), rollback: vi.fn(), commit: vi.fn(), release: vi.fn() }));
 vi.mock('@/server/oci/runtime', () => ({ getMysqlPool: () => ({ ...state, getConnection: async () => state }), isMysqlConfigured: () => true }));
 vi.mock('@/server/persistence/mysql/mappers', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/server/persistence/mysql/mappers')>(),
@@ -37,8 +37,21 @@ describe.skipIf(!sqlite)('CPF atual prevalece sobre a triagem nos links público
       ALTER TABLE clinica_agendamentos ADD COLUMN custeio_aguarda_autorizacao INT DEFAULT 0;
     `);
     state.query.mockImplementation(async (sql: string, values: string[]) => [db.prepare(sql.replaceAll('UTC_TIMESTAMP(3)', 'CURRENT_TIMESTAMP').replace(' FOR UPDATE', '')).all(...values), []]);
+    state.execute.mockImplementation((sql: string, values: string[]) => state.query(sql, values));
   });
   afterEach(() => db.close());
+  it('resolve o público Individual antigo pelos dados do paciente vinculado ao CPF', async () => {
+    db.exec(`
+      ALTER TABLE clinica_organizacoes ADD COLUMN instituicao_id TEXT DEFAULT 'inst';
+      ALTER TABLE clinica_pacientes ADD COLUMN organizacao_id TEXT DEFAULT 'org-row';
+      ALTER TABLE clinica_pacientes ADD COLUMN data_nascimento TEXT;
+      ALTER TABLE clinica_triagens_pacientes ADD COLUMN id TEXT DEFAULT 'triagem';
+      ALTER TABLE clinica_triagens_pacientes ADD COLUMN genero TEXT DEFAULT 'FEMININO';
+      ALTER TABLE clinica_triagens_pacientes ADD COLUMN idade TEXT DEFAULT '34';
+      UPDATE clinica_triagens_pacientes SET para_quem_e = 'Individual';
+    `);
+    await expect(identifyPatient('token', '11144477735')).resolves.toMatchObject({ publico: 'Mulher adulta' });
+  });
   it('rejeita o CPF antigo e aceita o novo na agenda', async () => {
     expect(await identifyPatient('token', '52998224725')).toBeNull();
     expect(await identifyPatient('token', '11144477735')).toMatchObject({ patientRef: 'patient' });

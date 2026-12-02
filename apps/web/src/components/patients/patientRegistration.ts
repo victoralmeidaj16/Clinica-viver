@@ -30,6 +30,15 @@ export const EMPTY_PATIENT_REGISTRATION: PatientRegistrationForm = {
   projetoAcolhe: false,
 };
 
+/** Paciente particular não tem convênio (decisão de 25/11/2026), como na vitrine. */
+export const modalidadeAceitaConvenio = (modalidade: string) => !modalidade.toUpperCase().includes('PARTICULAR');
+
+export function escolherModalidade(form: PatientRegistrationForm, modalidade: string): PatientRegistrationForm {
+  return modalidadeAceitaConvenio(modalidade)
+    ? { ...form, modalidade }
+    : { ...form, modalidade, possuiConvenio: 'NAO', convenioSelecionado: '' };
+}
+
 /** O que o ViaCEP devolve e a tela mostra para conferência. */
 export interface EnderecoDoCep {
   logradouro: string;

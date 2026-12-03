@@ -418,13 +418,13 @@
       <div class="summary-grid">
         <div class="stat-card active" data-status-filter="all" onclick="setStatusFilter('all', this)">
           <div class="stat-label">Total de Itens</div>
-          <div class="stat-value">99</div>
-          <div class="stat-sub">71 (25/11) + 28 (13/11)</div>
+          <div class="stat-value">108</div>
+          <div class="stat-sub">71 (25/11) + 37 (13/11)</div>
         </div>
         <div class="stat-card" data-status-filter="ok" onclick="setStatusFilter('ok', this)">
           <div class="stat-label">Validados</div>
-          <div class="stat-value" style="color: var(--ok-text);">58</div>
-          <div class="stat-sub">42 (25/11) + 16 (13/11)</div>
+          <div class="stat-value" style="color: var(--ok-text);">67</div>
+          <div class="stat-sub">42 (25/11) + 25 (13/11)</div>
         </div>
         <div class="stat-card" data-status-filter="pending" onclick="setStatusFilter('pending', this)">
           <div class="stat-label">Falta Testar</div>
@@ -560,7 +560,7 @@
             <tr data-status="ok">
               <td>Posição no rodízio e contadores de ativos/pausados exibidos no card de cada psicólogo (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-03-rodizio.jpg', 'GES-03 — Posição no rodízio (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-03-rodizio.jpg', 'GES-03 — Posição no rodízio')">Ver captura 13/11</a></td>
             </tr>
           </tbody>
         </table>
@@ -631,7 +631,7 @@
             <tr data-status="ok">
               <td>Lista de sessões na agenda da gestão carrega com paginação e oculta "Editar vencimento" em sessões pagas por empresa (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-02-agenda.jpg', 'GES-02 — Agenda da Gestão (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-02-agenda.jpg', 'GES-02 — Agenda da Gestão')">Ver captura 13/11</a></td>
             </tr>
           </tbody>
         </table>
@@ -722,9 +722,14 @@
               <td></td>
             </tr>
             <tr data-status="ok">
-              <td>Indicadores mensais, Integrações (Asaas e WhatsApp), Sino de notificações e Ajuda abrem sem erro na gestão (13/11).</td>
+              <td>Telas de Indicadores mensais, Integrações (Asaas e WhatsApp), Sino de notificações e Ajuda abrem sem erro na gestão (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-15-indicadores-outubro.jpg', 'GES-08 — Indicadores (13/11)')">Indicadores 13/11</a> <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-16-integracoes.jpg', 'GES-10 — Integrações (13/11)')">Integrações 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-15-indicadores-outubro.jpg', 'GES-08 — Indicadores Mensais')">Indicadores</a> <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-16-integracoes.jpg', 'GES-10 — Integrações')">Integrações</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Totais consolidados no financeiro da gestão excluem cobranças canceladas (25/11).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada4-consolidado-sem-cancelada.png', 'Financeiro — Totais sem canceladas')">Ver captura</a></td>
             </tr>
             <tr data-status="ok">
               <td>Totais consolidados no financeiro da gestão excluindo cobranças canceladas.</td>
@@ -765,14 +770,14 @@
               <td></td>
             </tr>
             <tr data-status="ok">
-              <td>Psicólogo recebe notificação no sino quando a gestão aprova ou recusa alteração de perfil (13/11).</td>
+              <td>Notificação no sino do psicólogo ao aprovar ou recusar solicitação de alteração de perfil (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-01-sino-psicologo.jpg', 'PSI-01 — Sino do Psicólogo (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-01-sino-psicologo.jpg', 'PSI-01 — Sino do Psicólogo')">Ver captura 13/11</a></td>
             </tr>
             <tr data-status="ok">
-              <td>Edição do perfil do psicólogo oculta opções de duração de 50 min e 1h30 (13/11).</td>
+              <td>Edição do perfil do psicólogo oculta seleções de duração de 50 min e 1h30 (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-02-editar-perfil.jpg', 'PSI-02 — Editar Perfil (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-02-editar-perfil.jpg', 'PSI-02 — Editar Perfil')">Ver captura 13/11</a></td>
             </tr>
           </tbody>
         </table>
@@ -813,9 +818,14 @@
               <td></td>
             </tr>
             <tr data-status="ok">
-              <td>Cadastro manual vincula paciente ao psicólogo, bloqueia envio vazio, restringe ao serviço homologado, mantém período/origem opcionais e exibe acessibilidade (13/11).</td>
+              <td>Cadastro manual vincula o paciente ao psicólogo, bloqueia envio vazio, restringe serviço homologado, mantém período/origem opcionais e exibe acessibilidade (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-06-08-novo-paciente.jpg', 'PSI-04/06/08 — Novo Paciente (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-06-08-novo-paciente.jpg', 'PSI-04..08 — Novo Paciente')">Ver captura 13/11</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Cadastro manual na modalidade Social com convênio empresarial preserva vínculo e regras corretamente (25/11).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-cadastro-manual_social_com_convenio.png', 'Cadastro Social com Convênio')">Ver captura</a></td>
             </tr>
             <tr data-status="ok">
               <td>Cadastro manual na modalidade Social com convênio empresarial preserva vínculo e regras de custeio.</td>
@@ -868,7 +878,7 @@
             <tr data-status="ok">
               <td>Agendamento manual de paciente conveniado exibe custeio pela empresa sem cobrança ao paciente (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-09-18-agendar-conveniado.jpg', 'PSI-09 — Agendar Conveniado (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-09-18-agendar-conveniado.jpg', 'PSI-09 — Agendar Conveniado')">Ver captura 13/11</a></td>
             </tr>
             <tr data-status="ok">
               <td>Agenda manual bloqueia datas passadas, desabilita confirmação sem paciente e impede bloqueio de disponibilidade sem datas (13/11).</td>
@@ -878,12 +888,12 @@
             <tr data-status="ok">
               <td>Diálogo "Registrar falta" pergunta se a sessão será cobrada do paciente ou não (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-15-registrar-falta.jpg', 'PSI-15 — Registrar Falta (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-15-registrar-falta.jpg', 'PSI-15 — Registrar Falta')">Ver captura 13/11</a></td>
             </tr>
             <tr data-status="ok">
               <td>Sessão de convênio já paga por Pix exibe apenas "PAGO · PIX" para o psicólogo e "Pago pelo paciente" para a gestão (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-19-depois-agenda-psi.jpg', 'PSI-19 — Sessão Pix em Convênio (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-19-depois-agenda-psi.jpg', 'PSI-19 — Sessão Paga Pix')">Ver captura 13/11</a></td>
             </tr>
           </tbody>
         </table>
@@ -914,9 +924,9 @@
               <td></td>
             </tr>
             <tr data-status="ok">
-              <td>Registro salvo no prontuário pelo psicólogo e exibido no histórico do paciente (13/11).</td>
+              <td>Registro salvo no prontuário do paciente (HTTP 201) e exibido no histórico (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-11-prontuario-salvo.jpg', 'PSI-11 — Prontuário Salvo (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-11-prontuario-salvo.jpg', 'PSI-11 — Prontuário Salvo')">Ver captura 13/11</a></td>
             </tr>
           </tbody>
         </table>
@@ -1047,14 +1057,14 @@
               <td></td>
             </tr>
             <tr data-status="ok">
-              <td>Vitrine abre normalmente, convênio = Sim carrega lista de empresas parceiras e login de gestão/psicólogo funciona (13/11).</td>
+              <td>Vitrine pública abre, opção Convênio = Sim carrega empresas parceiras e login de gestão e psicólogo funcionam (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-09-login.jpg', 'SITE-09 — Login (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-09-login.jpg', 'SITE-09 — Login')">Ver captura 13/11</a></td>
             </tr>
             <tr data-status="ok">
               <td>Cadastro público de psicólogo exige foto obrigatória, exibe pergunta de acessibilidade e oculta seleção de duração para Neuro/Avaliação (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-04-acessibilidade.jpg', 'SITE-04 — Acessibilidade (13/11)')">Acessibilidade</a> <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-05-foto.jpg', 'SITE-05 — Foto Obrigatória (13/11)')">Foto</a> <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-07-pos-sem-duracao.jpg', 'SITE-07 — Pós sem duração (13/11)')">Duração</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-04-acessibilidade.jpg', 'SITE-04 — Acessibilidade')">Acessibilidade</a> <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-05-foto.jpg', 'SITE-05 — Foto obrigatória')">Foto</a> <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/site-07-pos-sem-duracao.jpg', 'SITE-07 — Pós sem duração')">Pós</a></td>
             </tr>
           </tbody>
         </table>
@@ -1085,9 +1095,9 @@
               <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-ops-07_gestao_financeiro_taxa.png', 'OPS-07 — Taxa Cartão')">Ver captura</a></td>
             </tr>
             <tr data-status="ok">
-              <td>Link público de agendamento exige CPF e rejeita 000.000.000-00 como inválido (13/11).</td>
+              <td>Link público de agendamento exige CPF obrigatório e rejeita 000.000.000-00 como inválido (13/11).</td>
               <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
-              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/pac-03-cpf-invalido.jpg', 'SITE-01 — CPF inválido (13/11)')">Ver captura 13/11</a></td>
+              <td><a class="proof-link" onclick="openImg('/relatorio-testes-capturas/pac-03-cpf-invalido.jpg', 'SITE-01 — CPF Inválido')">Ver captura 13/11</a></td>
             </tr>
           </tbody>
         </table>

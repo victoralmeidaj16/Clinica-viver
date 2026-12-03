@@ -1,0 +1,1260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relatório de Testes — Plataforma Clínica Viver Mais</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --border: #d8dee4;
+      --border-soft: #eaeef2;
+      --text: #1f2328;
+      --muted: #59636e;
+      --accent: #0f766e;
+      --accent-soft: #f0fdfa;
+      --ok-bg: #dafbe1;
+      --ok-text: #116329;
+      --pending-bg: #ddf4ff;
+      --pending-text: #0969da;
+      --blocked-bg: #fff8c5;
+      --blocked-text: #9a6700;
+      --warn-bg: #ffebe9;
+      --warn-text: #cf222e;
+      --shadow: 0 1px 3px rgba(31, 35, 40, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px 56px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13.5px;
+    }
+
+    .print-btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .print-btn:hover { opacity: 0.92; }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .stat-card {
+      background: var(--bg);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      padding: 12px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.1s;
+    }
+    .stat-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .stat-card.active { border-color: var(--accent); background: var(--accent-soft); }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .stat-value {
+      font-size: 24px;
+      font-weight: 700;
+      margin-top: 2px;
+    }
+
+    .stat-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 8px;
+      z-index: 20;
+      box-shadow: var(--shadow);
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .pill {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .pill:hover { border-color: var(--accent); }
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .search-input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 11px;
+      font-size: 13px;
+      min-width: 220px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+
+    .profile-section {
+      margin-bottom: 26px;
+    }
+
+    .profile-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin: 0 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--accent);
+    }
+
+    .profile-header h2 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--text);
+    }
+
+    .profile-count {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .topic-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 14px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .topic-title {
+      background: #f9fafb;
+      border-bottom: 1px solid var(--border-soft);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .topic-title h3 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    .route-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: #eef2f6;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    th, td {
+      padding: 10px 14px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--border-soft);
+      word-wrap: break-word;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    th {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--muted);
+      background: #fcfcfd;
+      font-weight: 600;
+    }
+
+    .col-desc { width: 46%; }
+    .col-status { width: 10%; text-align: center; }
+    .col-proof { width: 44%; }
+
+    .status-cell {
+      text-align: center;
+      vertical-align: middle;
+    }
+
+    .status-check {
+      width: 22px;
+      height: 22px;
+      cursor: pointer;
+      accent-color: var(--accent);
+      vertical-align: middle;
+    }
+    .status-check.is-error {
+      accent-color: var(--warn-text);
+    }
+
+    .id-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--text);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge-pending { background: var(--pending-bg); color: var(--pending-text); }
+    .badge-blocked { background: var(--blocked-bg); color: var(--blocked-text); }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+
+    .proof-link {
+      display: inline-block;
+      margin-top: 4px;
+      margin-right: 6px;
+      font-size: 12px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .proof-link:hover { text-decoration: underline; }
+
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+    }
+
+    .info-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .info-box h4 { margin: 0 0 6px; font-size: 14px; }
+    .info-box p, .info-box ul { margin: 0; font-size: 13px; color: var(--muted); }
+    .info-box ul { padding-left: 18px; margin-top: 6px; }
+    .info-box li { margin-bottom: 4px; }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      display: none;
+    }
+
+    /* Lightbox */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border-radius: 12px;
+      max-width: 95vw;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.35);
+    }
+    .modal-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .modal-close {
+      border: none;
+      background: #eef2f6;
+      border-radius: 6px;
+      padding: 4px 10px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .modal-img {
+      max-width: 92vw;
+      max-height: 82vh;
+      object-fit: contain;
+      background: #111827;
+    }
+
+    @media (max-width: 760px) {
+      .col-id, .col-desc, .col-status, .col-proof { width: auto; }
+      table, thead, tbody, th, td, tr { display: block; }
+      thead { display: none; }
+      tr { border-bottom: 1px solid var(--border); padding: 8px 0; }
+      td { border: none; padding: 4px 14px; }
+      .toolbar { position: static; }
+    }
+
+    @media print {
+      body { background: #fff; font-size: 11.5px; }
+      .toolbar, .print-btn, .modal-backdrop { display: none !important; }
+      .topic-card, header, .info-box { box-shadow: none; break-inside: avoid; }
+      .profile-section { break-inside: auto; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="header-top">
+        <div>
+          <h1>Relatório de Testes — Plataforma Clínica Viver Mais</h1>
+          <p class="subtitle">
+            Homologação consolidada até <strong>25/11/2026</strong> (revisões <code>f4b109b</code> e <code>87cb692</code> + correções locais + Asaas Sandbox real) e histórico de rodadas anteriores (28/10 a 24/11).
+          </p>
+        </div>
+        <button class="print-btn" onclick="window.print()">Imprimir / Salvar PDF</button>
+      </div>
+
+      <div class="summary-grid">
+        <div class="stat-card active" data-status-filter="all" onclick="setStatusFilter('all', this)">
+          <div class="stat-label">Critérios (25/11)</div>
+          <div class="stat-value">71</div>
+          <div class="stat-sub">62 funcionais + 9 páginas</div>
+        </div>
+        <div class="stat-card" data-status-filter="ok" onclick="setStatusFilter('ok', this)">
+          <div class="stat-label">Validados</div>
+          <div class="stat-value" style="color: var(--ok-text);">42</div>
+          <div class="stat-sub">59% concluídos com prova</div>
+        </div>
+        <div class="stat-card" data-status-filter="pending" onclick="setStatusFilter('pending', this)">
+          <div class="stat-label">Falta Testar</div>
+          <div class="stat-value" style="color: var(--pending-text);">23</div>
+          <div class="stat-sub">Aguardam execução em tela</div>
+        </div>
+        <div class="stat-card" data-status-filter="blocked" onclick="setStatusFilter('blocked', this)">
+          <div class="stat-label">Bloqueados</div>
+          <div class="stat-value" style="color: var(--blocked-text);">6</div>
+          <div class="stat-sub">Dependem de WhatsApp / banco</div>
+        </div>
+        <div class="stat-card" data-status-filter="warn" onclick="setStatusFilter('warn', this)">
+          <div class="stat-label">Ajustes (13/11)</div>
+          <div class="stat-value" style="color: var(--warn-text);">12</div>
+          <div class="stat-sub">Pendências históricas em aberto</div>
+        </div>
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="filter-group" aria-label="Filtrar por plataforma">
+        <button class="pill active" onclick="setProfileFilter('all', this)">Tudo</button>
+        <button class="pill" onclick="setProfileFilter('admin', this)">Admin / Gestão</button>
+        <button class="pill" onclick="setProfileFilter('psicologo', this)">Psicólogo</button>
+        <button class="pill" onclick="setProfileFilter('financeiro', this)">Financeiro</button>
+        <button class="pill" onclick="setProfileFilter('publico', this)">Público &amp; Segurança</button>
+        <button class="pill" onclick="setProfileFilter('historico', this)">Pendências 13/11</button>
+      </div>
+      <input
+        id="searchBox"
+        class="search-input"
+        type="search"
+        placeholder="Buscar por página ou palavra..."
+        oninput="applyFilters()"
+      />
+    </div>
+
+    <div id="emptyState" class="empty-state">
+      Nenhum item encontrado para o filtro atual.
+    </div>
+
+    <!-- =========================================================
+         1. PLATAFORMA ADMIN / GESTÃO
+         ========================================================= -->
+    <section class="profile-section" data-profile="admin">
+      <div class="profile-header">
+        <h2>1. Plataforma Admin / Gestão</h2>
+        <span class="profile-count">29 critérios principais</span>
+      </div>
+
+      <!-- Cockpit e Rodízio -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Cockpit, Triagem e Rodízio</h3>
+          <span class="route-tag">/gestao/cockpit</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Solicitação de confirmação de contato recusada ou expirada (24h) vai para a Gestão sem redirecionamento automático e permite "Devolver ao rodízio".</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Testado na rodada 25/11: recusa/expiração ficaram na Gestão e devolução encaminhou ao psicólogo B.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Última vaga do psicólogo revalidada em aceites simultâneos; apenas um pedido entra e o excedente volta à Gestão.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Testado no MySQL com duas conexões concorrentes (200 vs. 409) e ocupação indo de 2 para 3 vagas.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Alerta no sino da Gestão quando paciente aceito passa de 48h sem primeiro agendamento, mantendo o vínculo ativo.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Aceite preparado com 49h gerou alerta no sino da Gestão mantendo o paciente na carteira. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/10_gestao_sino_48h_sem_agendamento.png', 'AGD-01 — Sino 48h')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Ocultar perfil na vitrine e pausar no rodízio funcionam de forma independente na Gestão e no Cockpit.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Corrigido e retestado: ocultar preservou 1ª posição no rodízio; pausar ("Licença") manteve perfil na vitrine. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-pag-11_oculto_rodizio_mantido.png', 'PAG-11 — Oculto / Rodízio')">Ver captura</a></td>
+            </tr>
+            <tr data-status="pending">
+              <td>Ordem do rodízio (menos ativos → mais tempo sem receber → sorteio no empate absoluto com selo na tela).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Motor e posição cobertos por testes automatizados; falta conferir o selo de empate em tela no Cockpit.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Aceite ocupa vaga na hora, oferta vencida é recusada e link encerra após alta ou desistência.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Aceite e oferta vencida (409) validados; falta testar encerramento de vínculo e reabertura do link após alta/desistência.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Prazo de resposta à oferta configurável pela Gestão (1h a 168h) com histórico antes/depois.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Implementado em código; falta alterar prazo no Cockpit e conferir histórico de alteração.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Cursos, Turmas e Psicólogos -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Cursos, Turmas e Gestão de Psicólogos</h3>
+          <span class="route-tag">/gestao/cursos · /gestao/psicologos</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Comprovante definitivo do Termo de Adesão bloqueado antes da aprovação; enviado às duas vias após aprovar.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Reenvio prévio retornou 409; após aprovação, caixa simulada recebeu a via da candidata e da clínica.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Edição de permissões de curso, criação de turma com datas e gestão de demandas clínicas sem código.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Validado via API da Gestão no MySQL (duração de curso, turma com 2 datas e demanda renomeada).</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Prazo de 3 meses após encerramento da turma, contagem regressiva, prorrogação/reabertura preservando 2ª pós.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Cálculo de saída (+92 dias) e prorrogação (200) passaram na API; falta conferir avisos e preservação da 2ª pós na tela.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Aprovação, validade e turma independentes para 1ª e 2ª pós, mostrando qual vínculo autoriza cada serviço.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Implementado e migrado (`093_vinculos_academicos.sql`); falta validar os cards na tela de Psicólogos.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Busca, filtros e gavetas em Psicólogos e Pacientes batendo ocupação e vínculo com o Cockpit.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Telas abriram e API respeitou isolamento; falta testar filtros, gavetas e comparação com o Cockpit.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Gestão de Pacientes -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Gestão de Pacientes e Lista de Espera</h3>
+          <span class="route-tag">/gestao/pacientes</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="pending">
+              <td>Vínculo direto pela Gestão ("Pedir aceite 24h" vs. "Vincular diretamente") e exceção de limite ("6 de 5") com justificativa.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Testes automatizados aprovados; falta validar a gaveta de realocação na interface.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Histórico administrativo por CPF reunindo solicitações anteriores e motivos de recusa na gaveta.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Testes automatizados aprovados; falta abrir a gaveta com CPF recorrente na tela.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Lista de espera automática (ordem de entrada) e manual com prioridade excepcional justificada.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Implementado (`088_triagem_fluxos_paciente.sql`); falta incluir pedido na lista de espera pela tela.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Inativação de vínculo com motivo distinta da desistência + preferências originais preservadas com histórico.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Implementado (`089_desistencias.sql`); falta validar ambos os fluxos na gaveta do paciente.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Agenda da Clínica e Declaração -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Agenda da Clínica e Declaração de Estágio</h3>
+          <span class="route-tag">/gestao/agenda · /relatorios/declaracao</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Filtro por Realizada/Cancelada e correção administrativa de horário e formato preservando situação e pagador.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Validado via API e tela; situações preservadas e alteração gravada no histórico.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Correção de valor (R$) e pagador em sessão encerrada com ajuste de créditos, trava após pago e histórico antes/depois.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Validado em 4 etapas: trava após pago, 3 trocas de pagador e ajuste único líquido. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-agd-08_editar_atendimento_historico.png', 'AGD-08 — Editar Atendimento')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Declaração de horas filtrada por período (início/fim) e usando o público salvo no agendamento.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Novembro (2 sessões = 140 min) e Outubro (1 sessão = 50 min) bateram na prévia e emissão.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Apuração da declaração pela duração real das sessões em horas e minutos (ex.: 50 + 90 min = 2h20), excluindo faltas.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Prévia e documento A4 exibiram exatamente "2 horas e 20 minutos". <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/33_declaracao_duracao_real_horas_minutos.png', 'AGD-09 — Declaração 2h20')">Ver captura</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Financeiro da Gestão, Convênios, Avisos e Relatórios -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Financeiro da Gestão, Convênios PJ, Avisos e Relatórios</h3>
+          <span class="route-tag">/gestao/financeiro · /convenios · /gestao/avisos · /gestao/relatorios</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Créditos de 70% somados por recebimento e conciliados entre Gestão, Financeiro, Meu Financeiro e CSV.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Baixa de R$ 100 gerou R$ 70 idênticos nos 3 painéis e no CSV exportado.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Crédito de convênio no mês da confirmação + estorno reduzindo caixa sem apagar o crédito original.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Boleto liquidado no Asaas Sandbox (`PAYMENT_RECEIVED`); estorno simulado preservou crédito. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-fin-02_fatura_revisao_estorno.png', 'FIN-02 — Revisão e Estorno')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Valor individual previsto no contrato do convênio usado para calcular o crédito de 70%.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Sessão de convênio com contrato de R$ 120 gerou crédito de R$ 84 no MySQL.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Pacote antecipado de sessões com consumo/devolução de saldo e crédito único de 70% no mês do pagamento.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Pacote de 4 sessões (R$ 400) gerou crédito único de R$ 280; cancelamento devolveu o saldo. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada2-fin-09_pacote_pago_saldo.png', 'FIN-09 — Pacote Pago')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Políticas de convênio (falta, cancelamento, excedente e base da fatura: realizadas, agendadas ou fixa).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Políticas salvas e demonstrativo CSV/PDF gerado com base "realizadas" (1 sessão = R$ 100). <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada2-fin-10_convenio_politicas_salvas.png', 'FIN-10 — Políticas Convênio')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Decisão exclusiva da Gestão sobre crédito em estorno com justificativa obrigatória e preservação do original.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Gestão registrou ajuste de -R$ 91 mantendo o lançamento original; Financeiro bloqueado (403). <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada2-fin-12_gestao_decisao_registrada.png', 'FIN-12 — Decisão Gestão')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Bloqueio de vencimento retroativo e exigência de recarregar prévia da fatura ao trocar período em Convênios.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Data de ontem recusada; troca de período desabilitou "Fechar fatura" até aplicar filtro. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-pag-12_periodo_pendente.png', 'PAG-12 — Prévia Pendente')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Fechamento de fatura PJ, boleto no Asaas Sandbox, demonstrativos PDF/CSV sem prontuário e prévia NFS-e só para Gestão.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Boleto gerado no Sandbox; prévia NFS-e aberta para Gestão e negada ao Financeiro (403).</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Redefinição de senha pela Gestão, revogação da sessão antiga e abertura do manual em PDF pela Ajuda.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Link de uso único confirmado (reuso 400), sessão antiga revogada e manual PDF válido.</td>
+            </tr>
+            <tr data-status="blocked">
+              <td>Alteração de vencimento preservando baixa parcial (saldo em aberto) e retorno do banco.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⚠️ Bloqueado" aria-label="⚠️ Bloqueado" /></td>
+              <td>Faltou cobrança com baixa parcial conectada a sandbox bancário para confirmar o retorno.</td>
+            </tr>
+            <tr data-status="blocked">
+              <td>Editor de avisos com histórico, filtro de falhas de WhatsApp, reenvio único e registro externo do aviso de 48h.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⚠️ Bloqueado" aria-label="⚠️ Bloqueado" /></td>
+              <td>Edição com histórico (v1) validada; falta instância de WhatsApp de teste para falha e reenvio. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/gestao-avisos.png', 'PAG-02 — Gestão Avisos')">Ver captura</a></td>
+            </tr>
+            <tr data-status="blocked">
+              <td>Painel de Integrações exibindo status real de Asaas, WhatsApp e NFS-e em homologação.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⚠️ Bloqueado" aria-label="⚠️ Bloqueado" /></td>
+              <td>Página abriu; faltam credenciais de teste de WhatsApp e NFS-e no ambiente isolado.</td>
+            </tr>
+            <tr data-status="blocked">
+              <td>Pacote consolidado de notificações, falhas/reenvio, auditoria entre módulos e relatórios gerais.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⚠️ Bloqueado" aria-label="⚠️ Bloqueado" /></td>
+              <td>Depende da conclusão de PAG-02 (WhatsApp), PAG-03 (Cockpit) e PAG-09 (auditoria).</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Relatórios gerais (Excel/PDF com totais iguais à tela) e comparação das pendências do Cockpit.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Financeiro, agendamentos e créditos bateram em tela/Excel/PDF; falta comparar pendências no Cockpit. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-pag-03_relatorios.png', 'PAG-03 — Relatórios')">Ver captura</a></td>
+            </tr>
+            <tr data-status="pending">
+              <td>Auditoria antes/depois (autor, data, valor anterior e novo) em configurações, vínculos e valores.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Histórico validado em avisos e agenda (`AGD-08`); falta conferir nos módulos de cursos e vínculos.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         2. PLATAFORMA DO PSICÓLOGO
+         ========================================================= -->
+    <section class="profile-section" data-profile="psicologo">
+      <div class="profile-header">
+        <h2>2. Plataforma do Psicólogo</h2>
+        <span class="profile-count">18 critérios principais</span>
+      </div>
+
+      <!-- Meu Cadastro -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Meu Cadastro e Termo de Adesão</h3>
+          <span class="route-tag">/meu-cadastro</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Download do PDF do Termo de Adesão aceito pelo próprio psicólogo (com SHA-256) e bloqueio para terceiros.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Titular baixou PDF 2026.3 com SHA-256 (200); outro psicólogo recebeu 403. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/03_psi_meu_cadastro_termo_pdf.png', 'CAD-03 — Termo PDF')">Ver captura</a></td>
+            </tr>
+            <tr data-status="pending">
+              <td>Edição livre (turnos/demandas/contato) salvando direto com histórico + pedido de campo protegido com retorno no sino.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Tela abriu para psicólogos A e B; falta gravar alterações e validar retorno da Gestão no sino.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Meus Pacientes & Encaminhamentos -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Meus Pacientes, Cadastro Manual e Encaminhamentos</h3>
+          <span class="route-tag">/pacientes · /confirmar-contato/[id]</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Isolamento entre psicólogos: Psicólogo B não vê pacientes nem acessa prontuário ou documentos de Psicólogo A.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Psicólogo B não viu o paciente na carteira e recebeu 403 nas APIs e URLs. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psicologo-b-carteira.png', 'SEG-05 — Carteira isolada')">Ver captura</a></td>
+            </tr>
+            <tr data-status="blocked">
+              <td>Motivo opcional na recusa de encaminhamento salvo e enviado à coordenação via WhatsApp.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⚠️ Bloqueado" aria-label="⚠️ Bloqueado" /></td>
+              <td>Recusa com motivo retornou à Gestão corretamente; falta confirmar entrega da mensagem no WhatsApp de teste.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Marcação "Projeto Acolhe" no cadastro manual sem consumir vaga do limite de 5 e liberação imediata na alta.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Regra coberta por testes automatizados; falta validar o checkbox e o contador na tela.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Cadastro manual exibindo somente os públicos homologados para o psicólogo.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>API validada; falta conferir visualmente a lista restrita de públicos no modal Novo Paciente.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Vínculo coletivo (casal, família, grupo) ocupando 1 vaga e gerando 1 cobrança com lista de participantes.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Implementado; falta exercitar o formulário "Pedido e responsável" na tela.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Agenda e Sessões -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Agenda, Disponibilidade e Sessões</h3>
+          <span class="route-tag">/agenda</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Grade presencial/on-line e férias de dia inteiro retirando do rodízio automaticamente (sem apagar pausa manual) + sino Gestão.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Férias tiraram o psicólogo do rodízio mantendo visibilidade na vitrine e preservando pausa manual. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-ops-01_ferias_fora_do_rodizio.png', 'OPS-01 — Férias fora do rodízio')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Avaliação com duração variável (15–240 min), bloqueio de conflito de horário e duração fixa nos demais serviços.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Avaliação 120 min criada (201), sobreposição bloqueada (409) e psicoterapia 65 min recusada (400).</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Reagendamento e cancelamento liberando horário antigo, preservando público e tratando cobrança (horário correto em Brasília).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Corrigido fuso `America/Sao_Paulo` e retestado: psicólogo, Gestão e paciente veem o mesmo horário. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-ops-03_agenda_psicologo.png', 'OPS-03 — Agenda Psicólogo')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Falta em sessão particular paga (cobrar vs. não cobrar) preservando crédito + sessão realizada sem prontuário contando no estágio.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Falta sem cobrança em sessão paga bloqueada (409); só sessões realizadas somaram 140 min no estágio.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Orientação Parental oferecendo 50 min (individual) e 1h30 (em família) no agendamento manual.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Regra coberta por testes automatizados; falta selecionar Orientação Parental na tela da agenda.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Agendamento com valor personalizado + cobrança agrupada aceitando mesmo mês e bloqueando meses diferentes.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Suíte de cobrança em lote aprovada; falta testar preço personalizado e agrupamento na interface.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Prontuário, Linha do Tempo e Documentos -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Prontuário, Linha do Tempo e Documentos Psicológicos</h3>
+          <span class="route-tag">/linha-do-tempo · /pacientes/[id]/documentos</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Emissão e consulta de Documentos Psicológicos restritas ao profissional responsável pelo vínculo.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Prévia e emissão idempotente aprovadas para o titular; outro psicólogo recebeu 403.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Sigilo na troca de psicólogo e consulta/complemento datado da autora em vínculos encerrados.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Regras e testes de sigilo/autoria aprovados no core; falta validar o seletor na tela.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Rascunho e lista de registros presos à ficha ativa ao alternar entre pacientes na Linha do Tempo.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Registro salvo confirmado apenas na ficha de origem; falta testar aviso de rascunho ao trocar de ficha.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Meu Financeiro -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Meu Financeiro</h3>
+          <span class="route-tag">/meu-financeiro</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Extrato e CSV do psicólogo exibindo atendimento (serviço + data/hora) ou pacote na coluna Atendimento / Origem.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Tabela e CSV baixado no Chrome exibiram serviço, data/hora e crédito de R$ 70. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/18_psi_meu_financeiro_origem_sessao.png', 'FIN-04 — Meu Financeiro')">Ver captura</a></td>
+            </tr>
+            <tr data-status="blocked">
+              <td>Aviso no sino do psicólogo para cobrança vencida (`overdue`) destacando a linha correspondente na tabela.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⚠️ Bloqueado" aria-label="⚠️ Bloqueado" /></td>
+              <td>Faltou preparar cobrança fictícia vencida com notificação ativa para clicar pelo sino.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. PERFIL FINANCEIRO (BILLING)
+         ========================================================= -->
+    <section class="profile-section" data-profile="financeiro">
+      <div class="profile-header">
+        <h2>3. Perfil Financeiro (<code>billing</code>)</h2>
+        <span class="profile-count">4 critérios principais</span>
+      </div>
+
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Painel Financeiro, Repasses e Convênios</h3>
+          <span class="route-tag">/gestao/financeiro · /convenios</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Login próprio do Financeiro abrindo apenas Financeiro, Convênios e Ajuda, bloqueando rotas clínicas e Cockpit.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Menu restrito confirmado no Chrome; rotas de Cockpit, Agenda da Gestão e Linha do Tempo redirecionaram. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/20_financeiro_menu_isolado.png', 'FIN-06 — Menu Financeiro')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Parcelas acumuladas do Asaas preservadas por competência sem sobrescrever meses anteriores.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Recebimentos parciais (R$ 40 + R$ 60) no MySQL geraram R$ 28 e R$ 42 nas competências corretas; replay deduplicado.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Apuração mensal de créditos por profissional em `/gestao/financeiro` com exportação válida em Excel (`.xlsx`) e PDF.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Exportações `.xlsx` e `.pdf` reabertas por suíte automatizada confirmando linhas e totais.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Entrada `/financeiro` redirecionando conforme perfil e prévia técnica `/previa-doc` funcionando.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Gestão foi ao Cockpit, Financeiro ao próprio painel e `/previa-doc` abriu exemplo válido.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. PÚBLICO / PACIENTE & SEGURANÇA
+         ========================================================= -->
+    <section class="profile-section" data-profile="publico">
+      <div class="profile-header">
+        <h2>4. Site Público, Paciente e Segurança</h2>
+        <span class="profile-count">20 critérios principais</span>
+      </div>
+
+      <!-- Vitrine e Cadastro de Psicólogo -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Vitrine, Triagem Pública e Cadastro de Psicólogo</h3>
+          <span class="route-tag">/ · /vitrine · /cadastro-psicologo</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Catálogo com os 17 cursos e soma automática de serviços/públicos ao selecionar uma 2ª pós-graduação.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Chrome exibiu os 17 cursos e uniu serviços/públicos ao combinar duas pós. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/02_cadastro_17_cursos_duas_pos.png', 'CAD-02 — 17 Cursos e 2ª Pós')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Triagem exige turno e evita duplicidade recente; cadastro manual aceita período/origem opcionais e acessibilidade.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Triagem sem turno retornou 400; reenvio manteve 1 protocolo; acessibilidade salva no cadastro manual.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>E-mail inicial da triagem omite psicólogo escolhido e não promete contato antes do aceite.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Validado nos testes automatizados do template de recebimento da triagem.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Aviso de aceite ao paciente adaptado a convênio empresarial (sem cobrança individual) e preço personalizado.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Validado em testes unitários simulados de confirmação para convênio e preço individual.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Cadastro duplicado de psicólogo (mesmo e-mail, CRP ou WhatsApp) bloqueado com HTTP 409 e orientação de recuperação.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Corrigido CRP repetido e retestado: e-mail, WhatsApp e CRP duplicados retornam 409 `CADASTRO_DUPLICADO`. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada2-seg-04_crp_repetido_409.png', 'SEG-04 — CRP repetido 409')">Ver captura</a></td>
+            </tr>
+            <tr data-status="pending">
+              <td>Denominação única "Orientação Vocacional e Profissional" na vitrine, cadastro, rodízio e agenda.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Confirmado na vitrine e cadastro; falta conferir na agenda e no rodízio.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Critérios de formato (Online/Presencial), abordagem (TCC / 2ª pós) e duração (50/90 min) no rodízio.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Filtro ativo no motor e ponte do rodízio; falta validar na vitrine se a clínica desejar expor os campos visuais.</td>
+            </tr>
+            <tr data-status="pending">
+              <td>Menor sem CPF próprio identificado pelo CPF do responsável financeiro (agenda, cobrança e NFS-e no responsável).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Implementado; falta marcar "ainda não tem CPF" na vitrine ou cadastro manual e concluir o fluxo.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Agendamento e Checkout Público -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Agendamento e Checkout Público do Paciente</h3>
+          <span class="route-tag">/agendar/[token] · /pagar/sessao/[token]</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Link individual valida CPF, carrega serviço/público da triagem e filtra horários compatíveis.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>CPF fictício aceito, slots de 50 min carregados e sessão reservada exibida na Gestão. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-ops-03_visao_paciente.png', 'AGD-03 / OPS-03 — Visão Paciente')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Ocultar ação "Ver fatura / pagar" ao reabrir agenda de sessão custeada por convênio empresarial.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Tela exibiu "Sessão custeada pela empresa" sem botão ou link de pagamento na API. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-fin-08_link_interno_sessao_custeada.png', 'FIN-08 — Sessão Custeada')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Checkout público sem erro técnico interno + taxa de cartão separada com crédito de 70% sobre o bruto.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Asaas Sandbox real (cartão R$ 130, líquido R$ 126,93): taxa R$ 3,07 separada, crédito R$ 91,00 mantido. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-ops-07_gestao_financeiro_taxa.png', 'OPS-07 — Taxa Cartão')">Ver captura</a></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Segurança e Sigilo -->
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Segurança, Sessão e Sigilo Clínico (LGPD / CFP)</h3>
+          <span class="route-tag">/login · /ativar-conta · /redefinir-senha</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi / deve ser testado</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="ok">
+              <td>Proteção de rotas internas sem sessão redirecionando imediatamente para <code>/login?next=…</code>.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>As 5 rotas protegidas redirecionaram para `/login` com `next` correto no Chrome. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/40_seguranca_rotas_sem_login.png', 'SEG-01 — Redirecionamento Login')">Ver captura</a></td>
+            </tr>
+            <tr data-status="ok">
+              <td>Ativação de conta por convite, redefinição de senha e invalidação imediata da sessão antiga ao trocar senha.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Convite ativou conta, reuso retornou 400 e sessão anterior recebeu 401 na requisição seguinte.</td>
+            </tr>
+            <tr data-status="ok">
+              <td>Sigilo clínico na Gestão e Financeiro: bloqueio de `/linha-do-tempo` e ausência de dados clínicos em faturas e relatórios.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" checked title="✅ Validado" aria-label="✅ Validado" /></td>
+              <td>Gestão/Financeiro receberam 403 na Linha do Tempo; marcador clínico ausente em faturas PDF/CSV.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         5. PENDÊNCIAS HISTÓRICAS (RODADA 13/11 EM PRODUÇÃO)
+         ========================================================= -->
+    <section class="profile-section" data-profile="historico">
+      <div class="profile-header">
+        <h2>5. Pendências e Ajustes Históricos (Checklist 13/11 — Produção)</h2>
+        <span class="profile-count">12 itens de atenção</span>
+      </div>
+
+      <div class="topic-card">
+        <div class="topic-title">
+          <h3>Itens da rodada de produção (13/11) que seguem para conferência / decisão da equipe</h3>
+          <span class="route-tag">checklist-testes-plataforma.md</span>
+        </div>
+        <table>
+          <thead><tr><th class="col-desc">O que foi observado na produção (13/11)</th><th class="col-status">Status</th><th class="col-proof">Comprovação ou próximo passo</th></tr></thead>
+          <tbody>
+            <tr data-status="warn">
+              <td>Dois cadastros aprovados em produção com mesmo e-mail e WhatsApp presos a um único login.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Decidir qual cadastro permanece ativo em produção (`5cc81c4c` vs. `1ad74b00`).</td>
+            </tr>
+            <tr data-status="warn">
+              <td>Paciente encaminhado para outro psicólogo herdava contagem de "primeiro contato há 15 dias" do anterior.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Reiniciar a contagem de primeiro contato no encaminhamento.</td>
+            </tr>
+            <tr data-status="warn">
+              <td>Pergunta de acessibilidade existe no link do paciente e cadastro manual, mas faltava no agendamento pelo site (`/vitrine`).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Confirmar inclusão do campo no agendamento público do site.</td>
+            </tr>
+            <tr data-status="warn">
+              <td>Cadastro manual aceitava "Particular" junto com "Conveniado = Sim" e descartava o convênio sem avisar.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Correção local aplicada em 25/11 (`87cb692`); falta publicar e validar em produção. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/retomada3-cadastro-manual_particular_sem_convenio.png', 'PSI-07 — Particular sem convênio')">Ver captura</a></td>
+            </tr>
+            <tr data-status="warn">
+              <td>Ao acessar `/relatorios` manualmente pela URL, o psicólogo via erro técnico `permission_missing`.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Redirecionar ou exibir mensagem amigável de acesso restrito. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/psi-20-relatorios-permissao.jpg', 'PSI-20 — 13/11')">Ver captura 13/11</a></td>
+            </tr>
+            <tr data-status="warn">
+              <td>Notificação de alteração de perfil exibia nome técnico (`temposAtendimento: — → 90, 50`).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Trocar por rótulo legível ao usuário. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-11-13-notificacoes.jpg', 'GES-13 — 13/11')">Ver captura 13/11</a></td>
+            </tr>
+            <tr data-status="warn">
+              <td>Botão "Agendar" no card do paciente mostrava os 5 serviços mesmo sem homologação (corrigido em `1ffb8a4`).</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Retestar" aria-label="⏳ Retestar" /></td>
+              <td>Retestar na produção publicada após o commit `1ffb8a4`.</td>
+            </tr>
+            <tr data-status="warn">
+              <td>Campo data em "Editar Atendimento" na Gestão não bloqueava visualmente datas passadas.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Retestar" aria-label="⏳ Retestar" /></td>
+              <td>Salvar edição com data passada para confirmar validação e regra desejada pela equipe. <a class="proof-link" onclick="openImg('/relatorio-testes-capturas/ges-01-editar-data.jpg', 'GES-01 — 13/11')">Ver captura 13/11</a></td>
+            </tr>
+            <tr data-status="warn">
+              <td>Conferência de textos de WhatsApp e troca da frase "responda para remarcar ou cancelar" por link/contato direto.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Aguarda definição de texto pela equipe + teste em ambiente WhatsApp conectado.</td>
+            </tr>
+            <tr data-status="warn">
+              <td>Protocolo único de triagem e encaminhamento de lead sem resposta automática a saudação via WhatsApp.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Exige disparo real de WhatsApp combinado com a equipe.</td>
+            </tr>
+            <tr data-status="warn">
+              <td>Reagendamento salvando na produção (pode disparar WhatsApp) e troca de pós-graduação salvando no perfil.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check" title="⏳ Falta testar" aria-label="⏳ Falta testar" /></td>
+              <td>Aguarda autorização da equipe para salvar em contas de teste.</td>
+            </tr>
+            <tr data-status="warn">
+              <td>Termo de adesão atualizado em 04/11: ajustar espaçamento/margens para cerca de 5 páginas sem cortar texto.</td>
+              <td class="status-cell"><input type="checkbox" class="status-check is-error" checked title="❌ Ajustar" aria-label="❌ Ajustar" /></td>
+              <td>Ajuste de formatação documental solicitado pela equipe.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         6. DECISÕES & HISTÓRICO DE RODADAS
+         ========================================================= -->
+    <section class="profile-section" data-profile="all">
+      <div class="profile-header">
+        <h2>6. Decisões Clínicas e Histórico das Rodadas</h2>
+        <span class="profile-count">Resumo técnico e cronologia</span>
+      </div>
+
+      <div class="history-grid">
+        <div class="info-box">
+          <h4>Decisões Clínicas Fechadas (25/11/2026)</h4>
+          <ul>
+            <li><strong>DEC-01 ("Você já chamou este paciente?"):</strong> mantida como opcional após o aceite; o contato continua sendo feito pelo psicólogo.</li>
+            <li><strong>DEC-02 (Segundo marco de 3 meses):</strong> confirmado que não existe segundo desligamento; vale apenas a saída da vitrine 3 meses após o encerramento da turma.</li>
+            <li><strong>Taxa de cartão (OPS-07):</strong> decidido em 25/11 que a clínica absorve a taxa; o repasse ao psicólogo segue 70% sobre o bruto e a taxa é exibida separada.</li>
+          </ul>
+        </div>
+
+        <div class="info-box">
+          <h4>Testes Automatizados (25/11 · <code>f4b109b</code>)</h4>
+          <ul>
+            <li><strong>Lint &amp; Tipos:</strong> 0 erros no ESLint; Typecheck aprovado em <code>@thats-life/core</code> e <code>@thats-life/web</code>.</li>
+            <li><strong>Vitest Core:</strong> 230/230 aprovados (28 arquivos).</li>
+            <li><strong>Vitest Web:</strong> 2.001 aprovados e 7 pulados (295 arquivos) + 6/6 integração MySQL financeira + 3/3 validação de exportação PDF/XLSX.</li>
+            <li><strong>Build:</strong> 44 páginas estáticas geradas em cópia isolada.</li>
+          </ul>
+        </div>
+
+        <div class="info-box">
+          <h4>Linha do Tempo das Rodadas Anteriores</h4>
+          <ul>
+            <li><strong>28/10/2026:</strong> rodada rápida em produção + 373 testes automatizados locais (identificou <code>PSI-07</code>).</li>
+            <li><strong>11/11/2026:</strong> verificação de build, rotas HTTP e 195 + 1.637 testes após commits <code>b65557c</code>–<code>ab7897b</code>.</li>
+            <li><strong>13/11/2026:</strong> navegação em produção (17 telas, perfis Admin/Psicólogo) com registro em <code>testes-2026-11-13/</code>.</li>
+            <li><strong>14/11/2026:</strong> <code>npm run check</code> local (195 core + 1.603 web aprovados).</li>
+            <li><strong>24/11 e 25/11/2026:</strong> checklist unificado (<code>5850646</code>) e homologação local completa com Asaas Sandbox real.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Lightbox Modal -->
+  <div id="imgModal" class="modal-backdrop" onclick="closeModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation()">
+      <div class="modal-bar">
+        <span id="modalTitle">Captura</span>
+        <button class="modal-close" onclick="closeModal()">Fechar</button>
+      </div>
+      <img id="modalImg" class="modal-img" src="" alt="Captura de tela do teste" />
+    </div>
+  </div>
+
+  <script>
+    let activeProfile = 'all';
+    let activeStatus = 'all';
+
+    function setProfileFilter(profile, btn) {
+      activeProfile = profile;
+      document.querySelectorAll('.toolbar .pill').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      applyFilters();
+    }
+
+    function setStatusFilter(status, card) {
+      activeStatus = status;
+      document.querySelectorAll('.stat-card').forEach(c => c.classList.remove('active'));
+      if (card) card.classList.add('active');
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('searchBox').value.trim().toLowerCase();
+      let visibleRows = 0;
+
+      document.querySelectorAll('.profile-section').forEach(section => {
+        const secProfile = section.getAttribute('data-profile');
+        const profileMatch = activeProfile === 'all' || secProfile === activeProfile || (secProfile === 'all' && activeStatus === 'all' && !q);
+
+        if (secProfile === 'all') {
+          section.style.display = profileMatch ? '' : 'none';
+          return;
+        }
+
+        if (!profileMatch) {
+          section.style.display = 'none';
+          return;
+        }
+
+        let secVisible = 0;
+        section.querySelectorAll('.topic-card').forEach(card => {
+          const cardTitle = card.querySelector('.topic-title').textContent.toLowerCase();
+          let cardVisible = 0;
+
+          card.querySelectorAll('tbody tr').forEach(row => {
+            const rowStatus = row.getAttribute('data-status');
+            const statusMatch = activeStatus === 'all' || rowStatus === activeStatus;
+            const textMatch = !q || row.textContent.toLowerCase().includes(q) || cardTitle.includes(q);
+            const show = statusMatch && textMatch;
+            row.style.display = show ? '' : 'none';
+            if (show) {
+              cardVisible++;
+              secVisible++;
+              visibleRows++;
+            }
+          });
+
+          card.style.display = cardVisible > 0 ? '' : 'none';
+        });
+
+        section.style.display = secVisible > 0 ? '' : 'none';
+      });
+
+      document.getElementById('emptyState').style.display = visibleRows === 0 ? 'block' : 'none';
+    }
+
+    function openImg(src, title) {
+      document.getElementById('modalImg').src = src;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('imgModal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('imgModal').classList.remove('open');
+      document.getElementById('modalImg').src = '';
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeModal();
+    });
+  </script>
+</body>
+</html>

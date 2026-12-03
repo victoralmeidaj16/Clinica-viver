@@ -69,6 +69,7 @@ export function proxy(request: NextRequest) {
     pathname === '/painel-certificados' ||
     pathname.startsWith('/painel-certificados/') ||
     pathname.startsWith('/previa-doc') ||
+    pathname === '/relatorio-testes-plataforma.html' ||
     pathname.startsWith('/_next') ||
     // Arquivos de `public/` são servidos na raiz e caem neste matcher. Sem
     // esta linha, a VPS mandava a logo e as fotos da vitrine para o login: a

@@ -416,12 +416,12 @@
       </div>
 
       <div class="summary-grid">
-        <div class="stat-card active" data-status-filter="all" onclick="setStatusFilter('all', this)">
+        <div class="stat-card" data-status-filter="all" onclick="setStatusFilter('all', this)">
           <div class="stat-label">Total de Itens</div>
           <div class="stat-value">101</div>
           <div class="stat-sub">71 (25/11) + 30 (13/11)</div>
         </div>
-        <div class="stat-card" data-status-filter="ok" onclick="setStatusFilter('ok', this)">
+        <div class="stat-card active" data-status-filter="ok" onclick="setStatusFilter('ok', this)">
           <div class="stat-label">Validados</div>
           <div class="stat-value" style="color: var(--ok-text);">60</div>
           <div class="stat-sub">42 (25/11) + 18 (13/11)</div>
@@ -1270,7 +1270,7 @@
 
   <script>
     let activeProfile = 'all';
-    let activeStatus = 'all';
+    let activeStatus = 'ok';
 
     function setProfileFilter(profile, btn) {
       activeProfile = profile;
@@ -1345,6 +1345,8 @@
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') closeModal();
     });
+
+    applyFilters();
   </script>
 </body>
 </html>

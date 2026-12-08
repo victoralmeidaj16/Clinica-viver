@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { regrasDuracaoSessao } from '@/lib/duracaoSessao';
+import { duracaoDeAvaliacaoPermitida, regrasDuracaoSessao } from '@/lib/duracaoSessao';
+import { opcoesDosCursos } from '@/components/forms/opcoesPsicologo';
 import { SessionDurationField } from './SessionDurationField';
 
 const html = (value: number, duracoesFixas: readonly number[], permiteVariavel = false) =>
@@ -47,5 +48,29 @@ describe('regrasDuracaoSessao', () => {
       servicosPrestados: ['Avaliação Psicológica'],
       temposAtendimento: [50, 90],
     })).toEqual({ duracoesFixas: [50, 90], permiteVariavel: true });
+  });
+
+  it('libera a duração variável só quando o curso válido autoriza e a modalidade é Avaliação (§ 6.05)', () => {
+    const avaliacao = { servicosPrestados: ['Avaliação Psicológica'] };
+    expect(regrasDuracaoSessao({ ...avaliacao, permissoesEfetivas: { duracaoVariavel: true } }))
+      .toEqual({ duracoesFixas: [50, 90], permiteVariavel: true });
+    expect(regrasDuracaoSessao({ ...avaliacao, permissoesEfetivas: { duracaoVariavel: false } }))
+      .toEqual({ duracoesFixas: [50, 90], permiteVariavel: false });
+    expect(regrasDuracaoSessao({ ...avaliacao, permissoesEfetivas: null }))
+      .toEqual({ duracoesFixas: [50, 90], permiteVariavel: false });
+    expect(regrasDuracaoSessao({ publicoAlvo: ['Criança'], permissoesEfetivas: { duracaoVariavel: true } }))
+      .toEqual({ duracoesFixas: [50], permiteVariavel: false });
+  });
+
+  it('avaliação sem curso que autorize fica em 50 min ou 1h30', () => {
+    const fechado = { duracoesFixas: [50], permiteVariavel: false };
+    expect(duracaoDeAvaliacaoPermitida(90, fechado)).toBe(true);
+    expect(duracaoDeAvaliacaoPermitida(120, fechado)).toBe(false);
+    expect(duracaoDeAvaliacaoPermitida(120, { ...fechado, permiteVariavel: true })).toBe(true);
+  });
+
+  it('as permissões dos cursos dizem se algum autoriza duração variável', () => {
+    expect(opcoesDosCursos(['Pós-graduação em Avaliação Psicológica'])?.duracaoVariavel).toBe(true);
+    expect(opcoesDosCursos(['Pós-graduação em Psicoterapia de Casal e Família'])?.duracaoVariavel).toBe(false);
   });
 });

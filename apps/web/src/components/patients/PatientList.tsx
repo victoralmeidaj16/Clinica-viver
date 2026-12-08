@@ -19,6 +19,7 @@ interface PatientListProps {
   agendaToken?: string;
   /** Serviços homologados do psicólogo; restringem o agendamento pelo card. */
   servicosHabilitados?: readonly string[];
+  permiteDuracaoVariavel?: boolean;
   onOpenNewPatientModal: () => void;
   onPatientUpdated?: () => void;
   canRegisterDropout?: boolean;
@@ -28,6 +29,7 @@ export default function PatientList({
   patients,
   agendaToken,
   servicosHabilitados,
+  permiteDuracaoVariavel,
   onOpenNewPatientModal,
   onPatientUpdated,
   canRegisterDropout = false,
@@ -132,6 +134,7 @@ export default function PatientList({
         <ManualAppointmentDialog
           patients={patients}
           servicosHabilitados={servicosHabilitados}
+          permiteDuracaoVariavel={permiteDuracaoVariavel}
           initialPatientId={patientForSchedule.id}
           onClose={() => setPatientForSchedule(null)}
           onScheduled={() => onPatientUpdated?.()}

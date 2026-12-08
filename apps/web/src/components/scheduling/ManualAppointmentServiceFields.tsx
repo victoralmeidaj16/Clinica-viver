@@ -16,6 +16,8 @@ interface Props {
   setCustomHours: (value: string) => void;
   setCustomMinutes: (value: string) => void;
   disabled: boolean;
+  /** Os cursos do profissional autorizam duração variável (§ 6.05). Sem isso, Avaliação fica em 50 min ou 1h30. */
+  permiteDuracaoVariavel?: boolean;
 }
 const evaluationDurations = [
   { minutes: 50, label: '50min' },
@@ -24,8 +26,12 @@ const evaluationDurations = [
 ] as const;
 
 export function ManualAppointmentServiceFields({ services, selectedService, onServiceChange, manualDuration,
-  durationPreset, setDurationPreset, customHours, customMinutes, setCustomHours, setCustomMinutes, disabled }: Props) {
-  const options = selectedService.variableDuration ? evaluationDurations : selectedService.durationOptions;
+  durationPreset, setDurationPreset, customHours, customMinutes, setCustomHours, setCustomMinutes, disabled,
+  permiteDuracaoVariavel = true }: Props) {
+  const variavel = Boolean(selectedService.variableDuration) && permiteDuracaoVariavel;
+  const options = selectedService.variableDuration
+    ? evaluationDurations.filter((option) => variavel || option.minutes !== 'manual')
+    : selectedService.durationOptions;
   return <>
           <label className="block text-xs font-bold text-ink">
             Serviço *
@@ -42,7 +48,7 @@ export function ManualAppointmentServiceFields({ services, selectedService, onSe
               >
                 {services.map((servico) => (
                   <option key={servico.key} value={servico.key}>
-                    {servico.label} ({servico.variableDuration ? 'duração variável' : servico.durationOptions
+                    {servico.label} ({servico.variableDuration ? (permiteDuracaoVariavel ? 'duração variável' : '50 ou 90 min') : servico.durationOptions
                       ? servico.durationOptions.map((option) => option.minutes).join(' ou ') + ' min'
                       : `${servico.durationMinutes} min`})
                   </option>
@@ -55,7 +61,7 @@ export function ManualAppointmentServiceFields({ services, selectedService, onSe
           {options && (
             <fieldset disabled={disabled}>
               <legend className="text-xs font-bold text-ink">Duração da sessão *</legend>
-              <div className={`mt-1.5 grid gap-2 ${selectedService.variableDuration ? 'grid-cols-3' : 'grid-cols-2'}`}>
+              <div className={`mt-1.5 grid gap-2 ${variavel ? 'grid-cols-3' : 'grid-cols-2'}`}>
                 {options.map(({ minutes, label }) => (
                     <button
                       key={minutes}
@@ -70,7 +76,7 @@ export function ManualAppointmentServiceFields({ services, selectedService, onSe
               </div>
               {manualDuration && <VariableDurationFields hours={customHours} minutes={customMinutes}
                 onHoursChange={setCustomHours} onMinutesChange={setCustomMinutes} />}
-              {selectedService.variableDuration && <span className="mt-2 block text-[11px] font-medium text-muted">Na avaliação, psicólogo e gestão podem definir a duração de cada sessão.</span>}
+              {variavel && <span className="mt-2 block text-[11px] font-medium text-muted">Na avaliação, psicólogo e gestão podem definir a duração de cada sessão.</span>}
             </fieldset>
           )}
 

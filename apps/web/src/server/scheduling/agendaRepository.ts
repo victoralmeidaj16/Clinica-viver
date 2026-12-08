@@ -895,6 +895,8 @@ export type ResultadoEdicaoAgendamento =
   /** Mover a sessão para um horário que já passou: o paciente seria avisado de uma remarcação impossível. */
   | 'past_start'
   | 'duration_locked'
+  /** Tempo livre em Avaliação sem curso que autorize duração variável (§ 6.05). */
+  | 'variable_duration_not_allowed'
   | 'invalid_duration';
 
 async function registrarEdicaoDaGestao(
@@ -917,6 +919,8 @@ export interface UpdateAppointmentOptions {
   registrarAlteracaoGestao?: AutorDaSessao;
   somenteAgendadas?: boolean;
   podeAlterarDuracao?: boolean;
+  /** `false` quando os cursos do profissional não autorizam duração variável (§ 6.05): só 50 min ou 1h30. */
+  duracaoVariavelPermitida?: boolean;
   /** Permite à Gestão corrigir horário/modalidade de sessões já realizadas ou canceladas (§§ 7.07 e 13.01). */
   permitirCorrecaoAdministrativa?: boolean;
   /**
@@ -1144,6 +1148,10 @@ export async function updateAppointmentDetails(
         if (duracao !== duracaoAtual && (agendamento.servico_key !== 'AVALIACAO' || !opcoes.podeAlterarDuracao)) {
           await connection.rollback();
           return 'duration_locked';
+        }
+        if (duracao !== duracaoAtual && opcoes.duracaoVariavelPermitida === false && duracao !== 50 && duracao !== 90) {
+          await connection.rollback();
+          return 'variable_duration_not_allowed';
         }
         novoDuracao = duracao;
       } else {

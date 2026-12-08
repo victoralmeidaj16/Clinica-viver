@@ -41,6 +41,7 @@ export interface ManualAppointmentPatient {
 interface Props {
   patients: readonly ManualAppointmentPatient[];
   servicosHabilitados?: readonly string[];
+  permiteDuracaoVariavel?: boolean;
   initialPatientId?: string;
   adminMode?: boolean;
   onClose: () => void;
@@ -52,6 +53,7 @@ type DurationPreset = 50 | 90 | 'manual';
 export function ManualAppointmentDialog({
   patients,
   servicosHabilitados,
+  permiteDuracaoVariavel,
   initialPatientId,
   adminMode = false,
   onClose,
@@ -183,7 +185,8 @@ export function ManualAppointmentDialog({
             onServiceChange={(value) => { setServiceKey(value); setDurationPreset(50); setCustomHours(''); setCustomMinutes(''); }}
             manualDuration={manualDuration} durationPreset={durationPreset}
             setDurationPreset={setDurationPreset} customHours={customHours} customMinutes={customMinutes}
-            setCustomHours={setCustomHours} setCustomMinutes={setCustomMinutes} disabled={saving || completed} />
+            setCustomHours={setCustomHours} setCustomMinutes={setCustomMinutes} disabled={saving || completed}
+            permiteDuracaoVariavel={permiteDuracaoVariavel} />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-xs font-bold text-ink">

@@ -34,6 +34,7 @@ describe('opcoesAtendimentoDaPos', () => {
   it.each(cursosAmplos)('oferece a configuração ampla para %s', (curso) => {
     expect(opcoesAtendimentoDaPos(curso)).toEqual({
       tempos: [50, 90],
+      duracaoVariavel: false,
       servicos: servicosAmplos,
       publico: publicoAmplo,
     });
@@ -46,6 +47,7 @@ describe('opcoesAtendimentoDaPos', () => {
   ])('restringe %s às modalidades definidas pela coordenação', (curso) => {
     expect(opcoesAtendimentoDaPos(curso)).toEqual({
       tempos: [50, 90],
+      duracaoVariavel: false,
       servicos: [
         'Atendimento Psicológico',
         'Orientação Parental',
@@ -59,7 +61,7 @@ describe('opcoesAtendimentoDaPos', () => {
     expect(opcoesAtendimentoDaPos(
       'Pós-graduação em Psicoterapia de Casal e Família',
       'Pós-graduação em Psicologia Perinatal e Parentalidade',
-    )).toEqual({ tempos: [50, 90], servicos: [
+    )).toEqual({ tempos: [50, 90], duracaoVariavel: false, servicos: [
       'Atendimento Psicológico', 'Orientação Parental', 'Orientação Vocacional e Profissional',
     ], publico: publicoAmplo });
   });
@@ -68,7 +70,7 @@ describe('opcoesAtendimentoDaPos', () => {
     expect(opcoesAtendimentoDaPos(
       'Pós-graduação em Psicologia Perinatal e Parentalidade',
       'Programa de Estudos e Pós-graduação em Psicanálise',
-    )).toEqual({ tempos: [50, 90], servicos: servicosAmplos, publico: publicoAmplo });
+    )).toEqual({ tempos: [50, 90], duracaoVariavel: false, servicos: servicosAmplos, publico: publicoAmplo });
   });
 
   it('aplica as mesmas regras quando o curso está na segunda pós', () => {
@@ -88,6 +90,7 @@ describe('opcoesAtendimentoDaPos', () => {
   ])('restringe %s à avaliação psicológica', (posGraduacao) => {
     expect(opcoesAtendimentoDaPos(posGraduacao)).toEqual({
       tempos: [],
+      duracaoVariavel: true,
       servicos: ['Avaliação Psicológica'],
       publico: ['Adolescente', 'Criança', 'Idoso', 'Homens', 'Mulheres'],
     });
@@ -99,6 +102,7 @@ describe('opcoesAtendimentoDaPos', () => {
       'Pós-graduação em Neuropsicologia Clínica'
     )).toEqual({
       tempos: [],
+      duracaoVariavel: true,
       servicos: [...servicosAmplos, 'Avaliação Psicológica'],
       publico: publicoAmplo,
     });
@@ -110,6 +114,7 @@ describe('opcoesAtendimentoDaPos', () => {
       'Pós-graduação em Avaliação Psicológica'
     )).toEqual({
       tempos: [],
+      duracaoVariavel: true,
       servicos: [
         'Atendimento Psicológico',
         'Orientação Parental',

@@ -26,26 +26,40 @@ function normalizar(valor: string): string {
 }
 
 /**
- * A duração vem do serviço e do público do cadastro, não da pós-graduação:
- * individual usa 50 min; casal/família pode usar 1h30; avaliação também pode
- * informar manualmente o tempo de cada sessão.
+ * Especificação final, §§ 2.04, 6.05 e 14: a pós-graduação define as durações
+ * permitidas e a modalidade/público escolhe entre elas. Individual usa 50 min;
+ * casal/família pode usar 1h30. A duração variável só existe quando o curso
+ * válido a autoriza **e** a modalidade é Avaliação.
+ *
+ * `permissoesEfetivas` ausente (não calculada) mantém a regra anterior pela
+ * modalidade; `null` (nenhum vínculo válido) não autoriza duração variável.
  */
 export function regrasDuracaoSessao(cadastro: {
   temposAtendimento?: readonly number[];
   servicosPrestados?: readonly string[];
   servicosHabilitados?: readonly string[];
   publicoAlvo?: readonly string[];
+  permissoesEfetivas?: { duracaoVariavel?: boolean } | null;
 } | undefined): RegrasDuracaoSessao {
   const servicos = [...(cadastro?.servicosPrestados ?? []), ...(cadastro?.servicosHabilitados ?? [])]
     .map(normalizar);
   const publicos = (cadastro?.publicoAlvo ?? []).map(normalizar);
   const avaliacao = servicos.some((servico) => servico.includes('avaliacao'));
+  const cursoAutorizaVariavel = cadastro?.permissoesEfetivas === undefined
+    ? true
+    : cadastro.permissoesEfetivas?.duracaoVariavel === true;
+  const variavel = avaliacao && cursoAutorizaVariavel;
   const temposConfigurados = cadastro?.temposAtendimento?.filter((tempo): tempo is number => tempo === 50 || tempo === 90);
   if (temposConfigurados?.length) {
-    return { duracoesFixas: Array.from(new Set(temposConfigurados)), permiteVariavel: avaliacao };
+    return { duracoesFixas: Array.from(new Set(temposConfigurados)), permiteVariavel: variavel };
   }
-  if (avaliacao) return { duracoesFixas: DURACOES_SESSAO, permiteVariavel: true };
+  if (avaliacao) return { duracoesFixas: DURACOES_SESSAO, permiteVariavel: variavel };
 
   const casalOuFamilia = publicos.some((publico) => publico.includes('casal') || publico.includes('casai') || publico.includes('familia'));
   return casalOuFamilia ? { duracoesFixas: DURACOES_SESSAO, permiteVariavel: false } : INDIVIDUAL;
+}
+
+/** Avaliação aceita 50 min e 1h30; o tempo livre só quando as regras do profissional permitem. */
+export function duracaoDeAvaliacaoPermitida(duracao: number, regras: RegrasDuracaoSessao): boolean {
+  return duracaoPermitida(duracao, DURACOES_SESSAO, regras.permiteVariavel);
 }

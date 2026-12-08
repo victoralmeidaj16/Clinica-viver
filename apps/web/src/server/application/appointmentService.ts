@@ -11,7 +11,9 @@ import {
 import { isFutureChargeDueAt } from '@/lib/chargeDue';
 import { duracaoCompativelComPublico, publicoColetivo, publicoDaSessao } from '@/lib/publicoDuracaoSessao';
 import { profissionalAtendePublico, publicoDoVinculo } from '@/server/scheduling/publicoDoVinculo';
-import { validServiceDuration } from '@/lib/manualAppointment';
+import { canonicalServiceKey, validServiceDuration } from '@/lib/manualAppointment';
+import { duracaoDeAvaliacaoPermitida } from '@/lib/duracaoSessao';
+import { regrasDuracaoDoProfissional } from '@/server/scheduling/regrasDuracaoProfissional';
 import { getContatosDaSessao, getProfessionalAgendaProfile } from '@/server/scheduling/agendaRepository';
 import { avisarPacienteSessaoMarcada } from '@/server/scheduling/agendaAvisos';
 import { isMysqlConfigured } from '@/server/oci/runtime';
@@ -68,6 +70,10 @@ export async function createAppointmentFlow(context: RequestContext, input: Sche
   const durationMinutes = (Date.parse(resolvedInput.endsAt) - Date.parse(resolvedInput.startsAt)) / 60_000;
   if (!validServiceDuration(serviceKey.trim(), durationMinutes)) {
     throw new ApplicationError('INVALID_INPUT', 'A duração informada não é permitida para este serviço.', 400);
+  }
+  if (canonicalServiceKey(serviceKey.trim()) === 'AVALIACAO' && durationMinutes !== 50 && durationMinutes !== 90
+    && !duracaoDeAvaliacaoPermitida(durationMinutes, await regrasDuracaoDoProfissional(resolvedInput.professionalId, profile.servicosHabilitados))) {
+    throw new ApplicationError('INVALID_INPUT', 'A pós-graduação do profissional não autoriza duração variável: use 50 minutos ou 1h30.', 400);
   }
   const inicio = Date.parse(resolvedInput.startsAt);
   if (!Number.isFinite(inicio) || inicio <= Date.now()) {
@@ -138,6 +144,14 @@ export async function changeAppointment(context: RequestContext, id: string, bod
       if (requestedDuration !== currentDuration && (appointment.serviceKey !== 'AVALIACAO'
         || !context.actor.roles.some((role) => role === 'professional' || role === 'admin' || role === 'owner'))) {
         throw new ApplicationError('FORBIDDEN', 'A duração só pode ser alterada pelo psicólogo ou gestão em Avaliação Psicológica.', 403);
+      }
+      const minutos = requestedDuration / 60_000;
+      if (requestedDuration !== currentDuration && minutos !== 50 && minutos !== 90) {
+        const profile = await getProfessionalAgendaProfile(context.actor.organizationId, appointment.professionalId);
+        const regras = await regrasDuracaoDoProfissional(appointment.professionalId, profile?.servicosHabilitados);
+        if (!duracaoDeAvaliacaoPermitida(minutos, regras)) {
+          throw new ApplicationError('INVALID_INPUT', 'A pós-graduação do profissional não autoriza duração variável: use 50 minutos ou 1h30.', 400);
+        }
       }
     }
   }

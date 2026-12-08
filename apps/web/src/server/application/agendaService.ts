@@ -25,6 +25,7 @@ import {
 import { avisarSessaoCancelada } from '@/server/scheduling/agendaAvisos';
 import { getCaptureRepository } from '@/server/persistence/captureRepository';
 import { regrasDuracaoSessao } from '@/lib/duracaoSessao';
+import { regrasDuracaoDoProfissional } from '@/server/scheduling/regrasDuracaoProfissional';
 import { atualizarVencimentoCobrancaSessao, cancelarCobrancaDaSessao, garantirCobrancaDaSessao } from '@/server/payments/sessionCharge';
 
 /**
@@ -391,6 +392,10 @@ export async function editAgendaAppointment(
   // conclusão, que valida o término e materializa a sessão clínica e a
   // cobrança empresarial. Aqui a edição cuida só de horário e modalidade.
   const querRealizar = input.status === 'realizado';
+  const duracaoVariavelPermitida = input.startsAt && input.endsAt
+    ? (await regrasDuracaoDoProfissional(professionalId,
+      (await getProfessionalAgendaProfile(organizationId, professionalId))?.servicosHabilitados)).permiteVariavel
+    : undefined;
   const outcome = await updateAppointmentDetails(
     organizationId,
     professionalId,
@@ -398,6 +403,7 @@ export async function editAgendaAppointment(
     querRealizar ? { ...input, status: undefined } : input,
     { concluirDepois: querRealizar,
       podeAlterarDuracao: context.actor.roles.some((role) => role === 'professional' || role === 'admin' || role === 'owner'),
+      duracaoVariavelPermitida,
       ...opcoes }
   );
 
@@ -415,6 +421,9 @@ export async function editAgendaAppointment(
   }
   if (outcome === 'duration_locked') {
     throw new ApplicationError('FORBIDDEN', 'A duração só pode ser alterada em Avaliação Psicológica.', 403);
+  }
+  if (outcome === 'variable_duration_not_allowed') {
+    throw new ApplicationError('INVALID_INPUT', 'A pós-graduação do profissional não autoriza duração variável: use 50 minutos ou 1h30.', 400);
   }
   if (outcome === 'invalid_duration') {
     throw new ApplicationError('INVALID_INPUT', 'A duração deve ficar entre 15 e 240 minutos.', 400);

@@ -240,6 +240,7 @@ export default function AgendaPage() {
         <ManualAppointmentDialog
           patients={pacientes}
           servicosHabilitados={dados?.servicosHabilitados}
+          permiteDuracaoVariavel={dados?.permiteDuracaoVariavel}
           onClose={() => setAgendamentoManualAberto(false)}
           onScheduled={carregar}
         />

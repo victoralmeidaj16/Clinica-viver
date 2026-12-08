@@ -76,7 +76,7 @@ export const CLINICAL_SERVICES: readonly ClinicalServiceOption[] = [
   },
 ] as const;
 
-function canonicalServiceKey(serviceKey: string): string {
+export function canonicalServiceKey(serviceKey: string): string {
   return serviceKey === 'ORIENTACAO_VOCACIONAL' ? 'ORIENTACAO_PROFISSIONAL' : serviceKey;
 }
 

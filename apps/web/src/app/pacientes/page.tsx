@@ -14,6 +14,7 @@ export default function PacientesPage() {
   const [error, setError] = useState<string | null>(null);
   const [agendaToken, setAgendaToken] = useState<string>();
   const [servicosHabilitados, setServicosHabilitados] = useState<readonly string[]>();
+  const [permiteDuracaoVariavel, setPermiteDuracaoVariavel] = useState<boolean>();
   const [canRegisterDropout, setCanRegisterDropout] = useState(false);
 
   // Cadeia de promessa em vez de `await` no corpo: todo `setState` acontece
@@ -37,10 +38,11 @@ export default function PacientesPage() {
     void load();
     // A mesma resposta da Agenda: sem os serviços homologados, o agendamento
     // pelo card do paciente oferecia todos e abria em Psicoterapia.
-    applicationRequest<{ agendaToken: string; servicosHabilitados?: string[] }>('/agenda')
+    applicationRequest<{ agendaToken: string; servicosHabilitados?: string[]; permiteDuracaoVariavel?: boolean }>('/agenda')
       .then((res) => {
         setAgendaToken(res.agendaToken);
         setServicosHabilitados(res.servicosHabilitados);
+        setPermiteDuracaoVariavel(res.permiteDuracaoVariavel);
       })
       .catch(() => {});
     fetch('/api/auth/me', { cache: 'no-store' })
@@ -84,6 +86,7 @@ export default function PacientesPage() {
           patients={patients}
           agendaToken={agendaToken}
           servicosHabilitados={servicosHabilitados}
+          permiteDuracaoVariavel={permiteDuracaoVariavel}
           onOpenNewPatientModal={() => setIsModalOpen(true)}
           onPatientUpdated={load}
           canRegisterDropout={canRegisterDropout}

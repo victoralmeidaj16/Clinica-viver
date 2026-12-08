@@ -77,6 +77,8 @@ const PUBLICO_POS_AVALIACAO: readonly string[] = [
 
 export interface OpcoesAtendimentoDaPos {
   tempos: readonly number[];
+  /** Algum curso válido autoriza duração variável (§§ 2.04, 6.05 e 14). */
+  duracaoVariavel?: boolean;
   servicos: readonly string[];
   publico: readonly string[];
 }
@@ -161,6 +163,7 @@ export function opcoesDosCursos(
   const tempos = variavel ? [] : [...new Set(cursos.flatMap((curso) => curso.tempos))].sort((a, b) => a - b);
   return {
     tempos,
+    duracaoVariavel: variavel,
     servicos: unir(cursos.map((curso) => curso.servicos)),
     publico: unir(cursos.map((curso) => curso.publicos)),
   };
